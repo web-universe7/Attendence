@@ -3,31 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Attendance Management System</title>
-
+  <title>Student Attendance Management</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body { font-family: 'Inter', sans-serif; }
   </style>
 </head>
-<body class="bg-slate-50 min-h-screen text-slate-800 p-3 sm:p-6 lg:p-8">
+<body class="bg-slate-50 min-h-screen text-slate-800 p-4 sm:p-6 lg:p-8">
 
   <div class="max-w-7xl mx-auto space-y-6">
 
-    <!-- Header Section -->
+    <!-- Top Bar -->
     <header class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
       <div class="flex items-center gap-3">
-        <div class="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white text-xl shadow-md shadow-indigo-100">
+        <div class="w-11 h-11 bg-indigo-600 rounded-xl flex items-center justify-center text-white text-lg shadow-md shadow-indigo-100">
           <i class="fa-solid fa-clipboard-user"></i>
         </div>
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Attendance Manager</h1>
-          <p class="text-xs sm:text-sm text-slate-500">Live cloud sync with Supabase & Excel view</p>
+          <h1 class="text-xl font-bold text-slate-900 tracking-tight">Attendance Manager</h1>
+          <p class="text-xs text-slate-500">Live Supabase Sync & Excel Generation</p>
         </div>
       </div>
 
@@ -41,14 +39,14 @@
       </div>
     </header>
 
-    <!-- Top Action Grid -->
+    <!-- Controls & Metrics -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-      <!-- Mark Attendance Card -->
+      <!-- Form Box -->
       <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex justify-between items-center mb-4">
-          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-            <i class="fa-solid fa-user-check text-indigo-600"></i> Mark Attendance
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-user-check text-indigo-600"></i> Mark Single Attendance
           </h2>
           <span class="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded-md font-medium" id="quickBatchTag">Select student</span>
         </div>
@@ -56,14 +54,14 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
           <div class="sm:col-span-2">
             <label class="block text-xs font-semibold text-slate-600 mb-1.5">Select Student</label>
-            <select id="studentDropdown" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
+            <select id="studentDropdown" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
               <option value="">Choose student...</option>
             </select>
           </div>
 
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1.5">Status</label>
-            <select id="attendanceStatus" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
+            <select id="attendanceStatus" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none">
               <option value="Present" class="text-emerald-700">🟢 Present</option>
               <option value="Absent" class="text-rose-700">🔴 Absent</option>
               <option value="Leave" class="text-amber-700">🟡 Leave</option>
@@ -78,33 +76,33 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <button id="markAllPresentBtn" class="border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5">
-              <i class="fa-solid fa-check-double text-emerald-600"></i> Mark All Present
+            <button id="markAllPresentBtn" class="border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg transition">
+              <i class="fa-solid fa-check-double text-emerald-600 mr-1"></i> Mark All Present
             </button>
-            <button id="saveSingleBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-5 py-2 rounded-lg shadow-sm shadow-indigo-200 transition flex items-center gap-1.5">
-              <i class="fa-solid fa-floppy-disk"></i> Save Record
+            <button id="saveSingleBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-5 py-2 rounded-lg shadow-sm transition">
+              <i class="fa-solid fa-floppy-disk mr-1"></i> Save Record
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Overview Counters -->
+      <!-- Overview Cards -->
       <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
-        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-chart-pie text-indigo-600"></i> Day Overview
+        <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-chart-pie text-indigo-600"></i> Daily Summary
         </h2>
 
         <div class="grid grid-cols-3 gap-3 my-4">
           <div class="bg-emerald-50 border border-emerald-100 p-3 rounded-xl text-center">
-            <p class="text-xs font-medium text-emerald-700 uppercase">Present</p>
+            <p class="text-[11px] font-semibold text-emerald-700 uppercase">Present</p>
             <p class="text-2xl font-bold text-emerald-800 mt-1" id="statPresent">0</p>
           </div>
           <div class="bg-rose-50 border border-rose-100 p-3 rounded-xl text-center">
-            <p class="text-xs font-medium text-rose-700 uppercase">Absent</p>
+            <p class="text-[11px] font-semibold text-rose-700 uppercase">Absent</p>
             <p class="text-2xl font-bold text-rose-800 mt-1" id="statAbsent">0</p>
           </div>
           <div class="bg-amber-50 border border-amber-100 p-3 rounded-xl text-center">
-            <p class="text-xs font-medium text-amber-700 uppercase">Leave</p>
+            <p class="text-[11px] font-semibold text-amber-700 uppercase">Leave</p>
             <p class="text-2xl font-bold text-amber-800 mt-1" id="statLeave">0</p>
           </div>
         </div>
@@ -116,39 +114,25 @@
       </div>
     </div>
 
-    <!-- Attendance Table Container -->
+    <!-- Attendance Grid Table -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-
-      <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-4">
-        <div class="flex items-center bg-slate-100 p-1 rounded-xl">
-          <button id="tabDailyBtn" class="px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-white shadow-sm text-slate-800 transition">
-            <i class="fa-solid fa-list mr-1.5 text-indigo-600"></i> Daily Logs
-          </button>
-          <button id="tabWeeklyBtn" class="px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition">
-            <i class="fa-solid fa-table-cells mr-1.5 text-emerald-600"></i> Weekly Matrix (Mon-Sat)
-          </button>
+      <div class="p-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+          <input type="text" id="searchInput" placeholder="Search student or course..." class="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none w-48 sm:w-64" />
         </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="relative">
-            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-            <input type="text" id="searchInput" placeholder="Search student..." class="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none w-40 sm:w-48" />
-          </div>
-
-          <button id="btnExportDaily" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-sm shadow-emerald-100 transition flex items-center gap-1.5">
-            <i class="fa-solid fa-file-excel"></i> Export Selected View (.xlsx)
-          </button>
-        </div>
+        <button id="btnExportDaily" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-sm transition flex items-center gap-1.5">
+          <i class="fa-solid fa-file-excel"></i> Export Snapshot (.xlsx)
+        </button>
       </div>
 
-      <!-- View 1: Daily Table -->
-      <div id="dailyTableView" class="overflow-x-auto">
+      <div class="overflow-x-auto">
         <table class="w-full text-left text-xs sm:text-sm">
           <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider">
             <tr>
               <th class="p-3.5">#</th>
               <th class="p-3.5">Student Name</th>
-              <th class="p-3.5">Course Name</th>
+              <th class="p-3.5">Course</th>
               <th class="p-3.5">Batch Time</th>
               <th class="p-3.5">Date</th>
               <th class="p-3.5">Day</th>
@@ -158,49 +142,22 @@
           </thead>
           <tbody id="dailyTableBody" class="divide-y divide-slate-100">
             <tr>
-              <td colspan="8" class="p-8 text-center text-slate-400 font-medium">Loading data...</td>
+              <td colspan="8" class="p-8 text-center text-slate-400">Loading roster...</td>
             </tr>
           </tbody>
         </table>
       </div>
-
-      <!-- View 2: Weekly Grid Table -->
-      <div id="weeklyGridView" class="overflow-x-auto hidden">
-        <table class="w-full text-left text-xs sm:text-sm border-collapse">
-          <thead class="bg-slate-50 text-slate-700 border-b border-slate-200 font-semibold text-[12px]">
-            <tr>
-              <th class="p-3 border-r border-slate-200 w-12 text-center">#</th>
-              <th class="p-3 border-r border-slate-200 min-w-[160px]">Name of Student</th>
-              <th class="p-3 border-r border-slate-200 min-w-[120px]">Course Name</th>
-              <th class="p-3 border-r border-slate-200 min-w-[130px]">Time</th>
-              <th class="p-3 border-r border-slate-200 text-center min-w-[90px]">Monday</th>
-              <th class="p-3 border-r border-slate-200 text-center min-w-[90px]">Tuesday</th>
-              <th class="p-3 border-r border-slate-200 text-center min-w-[90px]">Wednesday</th>
-              <th class="p-3 border-r border-slate-200 text-center min-w-[90px]">Thursday</th>
-              <th class="p-3 border-r border-slate-200 text-center min-w-[90px]">Friday</th>
-              <th class="p-3 text-center min-w-[90px]">Saturday</th>
-            </tr>
-          </thead>
-          <tbody id="weeklyGridBody" class="divide-y divide-slate-100">
-            <tr>
-              <td colspan="10" class="p-8 text-center text-slate-400 font-medium">Switch to load weekly grid...</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
     </div>
 
   </div>
 
   <script>
-    // Supabase Configuration
-    var SUPABASE_URL = "https://rpmxhupvuldehlnoyxro.supabase.co";
-    var SUPABASE_ANON_KEY = "sb_publishable_kmPyz-nxApvxIw7s4Qp4eA_CEc72LEU";
-    var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Supabase Initialization
+    const SUPABASE_URL = "https://rpmxhupvuldhefnoyxro.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_kmPyz-nxApvxIw7s4Qp4eA_CEc72LEU";
+    const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Guaranteed Attendance Sheet Students
-    var MASTER_STUDENTS = [
+    const MASTER_ROSTER = [
       { id: 1, name: "Shruti", course: "Ad Python", batch_time: "9:30 to 10:30" },
       { id: 2, name: "Siddhi", course: "Power Bi", batch_time: "9:30 to 10:30" },
       { id: 3, name: "Purva", course: "Power Bi", batch_time: "9:30 to 10:30" },
@@ -220,84 +177,66 @@
       { id: 17, name: "Devraj", course: "Power Bi", batch_time: "1 to 2:30" }
     ];
 
-    var students = [...MASTER_STUDENTS];
-    var dailyRecords = [];
-    var weeklyRecords = [];
-    var currentView = 'daily';
+    let students = [...MASTER_ROSTER];
+    let dailyRecords = [];
+    const daysMap = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-    var daysMap = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    var datePicker = document.getElementById('selectedDateInput');
-    var headerDay = document.getElementById('headerDay');
-
-    var today = new Date();
+    const datePicker = document.getElementById('selectedDateInput');
+    const headerDay = document.getElementById('headerDay');
+    const today = new Date();
     datePicker.value = today.toISOString().split('T')[0];
     headerDay.textContent = daysMap[today.getDay()];
 
-    datePicker.addEventListener('change', function() {
-      var selected = new Date(datePicker.value + 'T00:00:00');
+    datePicker.addEventListener('change', () => {
+      const selected = new Date(datePicker.value + 'T00:00:00');
       headerDay.textContent = daysMap[selected.getDay()];
-      refreshAll();
+      loadAttendance();
     });
 
-    function initStudents() {
-      var dropdown = document.getElementById('studentDropdown');
-      dropdown.innerHTML = '<option value="">-- Choose Student --</option>';
-      students.forEach(function(s) {
-        var opt = document.createElement('option');
+    function initRosterDropdown() {
+      const dd = document.getElementById('studentDropdown');
+      dd.innerHTML = '<option value="">-- Choose Student --</option>';
+      students.forEach(s => {
+        const opt = document.createElement('option');
         opt.value = s.id;
-        opt.textContent = s.name + " (" + s.course + " - " + s.batch_time + ")";
-        dropdown.appendChild(opt);
+        opt.textContent = `${s.name} (${s.course} - ${s.batch_time})`;
+        dd.appendChild(opt);
       });
       document.getElementById('totalStudentsCount').textContent = students.length;
     }
 
-    document.getElementById('studentDropdown').addEventListener('change', function(e) {
-      var selected = students.find(function(s) { return s.id == e.target.value; });
+    document.getElementById('studentDropdown').addEventListener('change', (e) => {
+      const selected = students.find(s => s.id == e.target.value);
       if (selected) {
         document.getElementById('quickBatchTag').textContent = selected.course;
-        document.getElementById('studentTimingDisplay').textContent = "Batch: " + selected.batch_time;
+        document.getElementById('studentTimingDisplay').textContent = `Batch: ${selected.batch_time}`;
       } else {
         document.getElementById('quickBatchTag').textContent = 'Select student';
         document.getElementById('studentTimingDisplay').textContent = 'Batch: --:--';
       }
     });
 
-    async function loadDailyLogs() {
-      var date = datePicker.value;
+    async function loadAttendance() {
+      const date = datePicker.value;
       try {
-        var res = await client.from('attendance_logs').select('*').eq('attendance_date', date);
-        if (res.data) dailyRecords = res.data;
+        const { data, error } = await dbClient
+          .from('attendance_logs')
+          .select('*')
+          .eq('attendance_date', date);
+
+        if (!error && data) {
+          dailyRecords = data;
+        }
       } catch (err) {
-        console.warn(err);
+        console.warn("Offline fallback for records:", err);
       }
       updateMetrics();
-      renderDailyTable();
-    }
-
-    async function loadWeeklyLogs() {
-      var current = new Date(datePicker.value + 'T00:00:00');
-      var day = current.getDay();
-      var diffToMonday = current.getDate() - day + (day === 0 ? -6 : 1);
-      
-      var monday = new Date(current.setDate(diffToMonday));
-      var saturday = new Date(monday);
-      saturday.setDate(monday.getDate() + 5);
-
-      var fromStr = monday.toISOString().split('T')[0];
-      var toStr = saturday.toISOString().split('T')[0];
-
-      try {
-        var res = await client.from('attendance_logs').select('*').gte('attendance_date', fromStr).lte('attendance_date', toStr);
-        if (res.data) weeklyRecords = res.data;
-      } catch (err) {
-        console.warn(err);
-      }
-      renderWeeklyGrid();
+      renderTable();
     }
 
     function updateMetrics() {
-      var p = 0, a = 0, l = 0;
-      dailyRecords.forEach(function(r) {
+      let p = 0, a = 0, l = 0;
+      dailyRecords.forEach(r => {
         if (r.status === 'Present') p++;
         else if (r.status === 'Absent') a++;
         else if (r.status === 'Leave') l++;
@@ -307,25 +246,23 @@
       document.getElementById('statLeave').textContent = l;
     }
 
-    function renderDailyTable() {
-      var tbody = document.getElementById('dailyTableBody');
-      var search = document.getElementById('searchInput').value.toLowerCase();
+    function renderTable() {
+      const tbody = document.getElementById('dailyTableBody');
+      const search = document.getElementById('searchInput').value.toLowerCase();
       tbody.innerHTML = '';
 
-      var rows = students.filter(function(s) {
-        return s.name.toLowerCase().includes(search) || s.course.toLowerCase().includes(search);
-      });
+      const filtered = students.filter(s => s.name.toLowerCase().includes(search) || s.course.toLowerCase().includes(search));
 
-      rows.forEach(function(st, idx) {
-        var record = dailyRecords.find(function(r) { return r.student_id === st.id; });
-        var status = record ? record.status : 'Not Marked';
+      filtered.forEach((st, idx) => {
+        const rec = dailyRecords.find(r => r.student_id === st.id);
+        const status = rec ? rec.status : 'Not Marked';
 
-        var badgeClass = 'bg-slate-100 text-slate-500 border border-slate-200';
+        let badgeClass = 'bg-slate-100 text-slate-500 border border-slate-200';
         if (status === 'Present') badgeClass = 'bg-emerald-100 text-emerald-800 border border-emerald-200';
         if (status === 'Absent') badgeClass = 'bg-rose-100 text-rose-800 border border-rose-200';
         if (status === 'Leave') badgeClass = 'bg-amber-100 text-amber-800 border border-amber-200';
 
-        var tr = document.createElement('tr');
+        const tr = document.createElement('tr');
         tr.className = "hover:bg-slate-50/80 transition";
         tr.innerHTML = `
           <td class="p-3.5 text-slate-400 font-medium">${idx + 1}</td>
@@ -334,206 +271,103 @@
           <td class="p-3.5 text-slate-500">${st.batch_time}</td>
           <td class="p-3.5 text-slate-500">${datePicker.value}</td>
           <td class="p-3.5 text-slate-500">${headerDay.textContent}</td>
-          <td class="p-3.5">
-            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass}">${status}</span>
-          </td>
+          <td class="p-3.5"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass}">${status}</span></td>
           <td class="p-3.5 text-right space-x-1">
-            <button onclick="quickUpdateStatus(${st.id}, 'Present')" class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white transition font-bold">P</button>
-            <button onclick="quickUpdateStatus(${st.id}, 'Absent')" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white transition font-bold">A</button>
-            <button onclick="quickUpdateStatus(${st.id}, 'Leave')" class="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white transition font-bold">L</button>
+            <button onclick="markStatus(${st.id}, 'Present')" class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white transition font-bold">P</button>
+            <button onclick="markStatus(${st.id}, 'Absent')" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white transition font-bold">A</button>
+            <button onclick="markStatus(${st.id}, 'Leave')" class="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white transition font-bold">L</button>
           </td>
         `;
         tbody.appendChild(tr);
       });
     }
 
-    function renderWeeklyGrid() {
-      var tbody = document.getElementById('weeklyGridBody');
-      var search = document.getElementById('searchInput').value.toLowerCase();
-      tbody.innerHTML = '';
+    async function markStatus(studentId, status) {
+      const st = students.find(s => s.id === studentId);
+      if (!st) return;
 
-      var filtered = students.filter(function(s) {
-        return s.name.toLowerCase().includes(search) || s.course.toLowerCase().includes(search);
-      });
-      var weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-      filtered.forEach(function(st, idx) {
-        var tr = document.createElement('tr');
-        tr.className = "hover:bg-slate-50/70 border-b border-slate-100 text-xs";
-
-        var dayCellsHtml = '';
-        weekDays.forEach(function(dayName) {
-          var entry = weeklyRecords.find(function(r) { return r.student_id === st.id && r.day_name === dayName; });
-          var stStatus = entry ? entry.status : '-';
-          
-          var cellStyle = "text-slate-400";
-          if (stStatus === 'Present') cellStyle = "font-bold text-emerald-700 bg-emerald-50/50";
-          if (stStatus === 'Absent') cellStyle = "font-bold text-rose-700 bg-rose-50/50";
-          if (stStatus === 'Leave') cellStyle = "font-bold text-amber-700 bg-amber-50/50";
-
-          dayCellsHtml += `<td class="p-3 border-r border-slate-200 text-center ${cellStyle}">${stStatus}</td>`;
-        });
-
-        tr.innerHTML = `
-          <td class="p-3 border-r border-slate-200 text-center text-slate-400">${idx + 1}</td>
-          <td class="p-3 border-r border-slate-200 font-semibold text-slate-800">${st.name}</td>
-          <td class="p-3 border-r border-slate-200 text-slate-600">${st.course}</td>
-          <td class="p-3 border-r border-slate-200 text-slate-500">${st.batch_time}</td>
-          ${dayCellsHtml}
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-
-    async function saveAttendanceRecord(studentId, status) {
-      var student = students.find(function(s) { return s.id === studentId; });
-      if (!student) return;
-
-      var payload = {
-        student_id: student.id,
-        student_name: student.name,
-        course: student.course,
-        batch_time: student.batch_time,
+      const payload = {
+        student_id: st.id,
+        student_name: st.name,
+        course: st.course,
+        batch_time: st.batch_time,
         attendance_date: datePicker.value,
         day_name: headerDay.textContent,
         status: status
       };
 
-      var existingIdx = dailyRecords.findIndex(function(r) { return r.student_id === student.id; });
-      if (existingIdx > -1) {
-        dailyRecords[existingIdx].status = status;
-      } else {
-        dailyRecords.push(payload);
-      }
+      // Update UI immediately
+      const idx = dailyRecords.findIndex(r => r.student_id === studentId);
+      if (idx > -1) dailyRecords[idx].status = status;
+      else dailyRecords.push(payload);
       updateMetrics();
-      renderDailyTable();
+      renderTable();
 
+      // Upsert to Cloud Database
       try {
-        await client.from('attendance_logs').upsert(payload, { onConflict: 'student_id,attendance_date' });
-      } catch (err) {
-        console.warn("Sync warning:", err);
+        await dbClient.from('attendance_logs').upsert(payload, { onConflict: 'student_id,attendance_date' });
+      } catch (e) {
+        console.warn("DB Sync Error:", e);
       }
-
-      if (currentView === 'weekly') loadWeeklyLogs();
     }
 
-    window.quickUpdateStatus = function(studentId, status) {
-      saveAttendanceRecord(studentId, status);
-    };
+    window.markStatus = markStatus;
 
-    document.getElementById('saveSingleBtn').addEventListener('click', function() {
-      var id = parseInt(document.getElementById('studentDropdown').value);
-      var status = document.getElementById('attendanceStatus').value;
-      if (!id) return alert('Please choose a student from the dropdown first.');
-      saveAttendanceRecord(id, status);
+    document.getElementById('saveSingleBtn').addEventListener('click', () => {
+      const id = parseInt(document.getElementById('studentDropdown').value);
+      const status = document.getElementById('attendanceStatus').value;
+      if (!id) return alert('Select a student first.');
+      markStatus(id, status);
     });
 
-    document.getElementById('markAllPresentBtn').addEventListener('click', async function() {
-      if (!confirm("Mark all " + students.length + " students as Present?")) return;
+    document.getElementById('markAllPresentBtn').addEventListener('click', async () => {
+      if (!confirm(`Mark all ${students.length} students as Present?`)) return;
 
-      var payloads = students.map(function(st) {
-        return {
-          student_id: st.id,
-          student_name: st.name,
-          course: st.course,
-          batch_time: st.batch_time,
-          attendance_date: datePicker.value,
-          day_name: headerDay.textContent,
-          status: 'Present'
-        };
-      });
+      const payloads = students.map(st => ({
+        student_id: st.id,
+        student_name: st.name,
+        course: st.course,
+        batch_time: st.batch_time,
+        attendance_date: datePicker.value,
+        day_name: headerDay.textContent,
+        status: 'Present'
+      }));
 
       dailyRecords = payloads;
       updateMetrics();
-      renderDailyTable();
+      renderTable();
 
       try {
-        await client.from('attendance_logs').upsert(payloads, { onConflict: 'student_id,attendance_date' });
+        await dbClient.from('attendance_logs').upsert(payloads, { onConflict: 'student_id,attendance_date' });
       } catch (e) {
         console.warn(e);
       }
-
-      if (currentView === 'weekly') loadWeeklyLogs();
     });
 
-    document.getElementById('btnExportDaily').addEventListener('click', function() {
-      var workbook = XLSX.utils.book_new();
+    document.getElementById('searchInput').addEventListener('input', renderTable);
 
-      if (currentView === 'daily') {
-        var rows = students.map(function(st, i) {
-          var rec = dailyRecords.find(function(r) { return r.student_id === st.id; });
-          return {
-            "Sr No": i + 1,
-            "Name of Student": st.name,
-            "Course Name": st.course,
-            "Time": st.batch_time,
-            "Date": datePicker.value,
-            "Day": headerDay.textContent,
-            "Status": rec ? rec.status : 'Not Marked'
-          };
-        });
-        var ws = XLSX.utils.json_to_sheet(rows);
-        XLSX.utils.book_append_sheet(workbook, ws, "Daily_Attendance");
-        XLSX.writeFile(workbook, "Daily_Attendance_" + datePicker.value + ".xlsx");
-      } else {
-        var weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        var rows = students.map(function(st, i) {
-          var obj = {
-            "Sr No": i + 1,
-            "Name of Student": st.name,
-            "Course Name": st.course,
-            "Time": st.batch_time
-          };
-          weekDays.forEach(function(day) {
-            var entry = weeklyRecords.find(function(r) { return r.student_id === st.id && r.day_name === day; });
-            obj[day] = entry ? entry.status : '-';
-          });
-          return obj;
-        });
-        var ws = XLSX.utils.json_to_sheet(rows);
-        XLSX.utils.book_append_sheet(workbook, ws, "Weekly_Report");
-        XLSX.writeFile(workbook, "Weekly_Grid_" + datePicker.value + ".xlsx");
-      }
+    document.getElementById('btnExportDaily').addEventListener('click', () => {
+      const rows = students.map((st, i) => {
+        const rec = dailyRecords.find(r => r.student_id === st.id);
+        return {
+          "Sr No": i + 1,
+          "Student Name": st.name,
+          "Course": st.course,
+          "Batch Time": st.batch_time,
+          "Date": datePicker.value,
+          "Day": headerDay.textContent,
+          "Status": rec ? rec.status : 'Not Marked'
+        };
+      });
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, "Attendance");
+      XLSX.writeFile(wb, `Attendance_${datePicker.value}.xlsx`);
     });
 
-    var tabDaily = document.getElementById('tabDailyBtn');
-    var tabWeekly = document.getElementById('tabWeeklyBtn');
-    var dailyView = document.getElementById('dailyTableView');
-    var weeklyView = document.getElementById('weeklyGridView');
-
-    tabDaily.addEventListener('click', function() {
-      currentView = 'daily';
-      tabDaily.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
-      tabDaily.classList.remove('text-slate-500');
-      tabWeekly.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
-      tabWeekly.classList.add('text-slate-500');
-      dailyView.classList.remove('hidden');
-      weeklyView.classList.add('hidden');
-    });
-
-    tabWeekly.addEventListener('click', function() {
-      currentView = 'weekly';
-      tabWeekly.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
-      tabWeekly.classList.remove('text-slate-500');
-      tabDaily.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
-      tabDaily.classList.add('text-slate-500');
-      dailyView.classList.add('hidden');
-      weeklyView.classList.remove('hidden');
-      loadWeeklyLogs();
-    });
-
-    document.getElementById('searchInput').addEventListener('input', function() {
-      if (currentView === 'daily') renderDailyTable();
-      else renderWeeklyGrid();
-    });
-
-    function refreshAll() {
-      loadDailyLogs();
-      if (currentView === 'weekly') loadWeeklyLogs();
-    }
-
-    initStudents();
-    loadDailyLogs();
+    // Run on startup
+    initRosterDropdown();
+    loadAttendance();
   </script>
 </body>
 </html>
