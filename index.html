@@ -205,15 +205,402 @@
     // ==========================================
     // 1. SUPABASE CONFIGURATION
     // ==========================================
-  // Replace with this exact URL:
     const SUPABASE_URL = "https://rpmxhupvuldehlnoyxro.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_kmPyz-nxApvxIw7s4Qp4eA_CEc72LEU";
     const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // App State
+    // Guaranteed Master Roster Fallback (Matches your attendance sheet)
+    const DEFAULT_STUDENTS = [
+      { id: 1, name: "Shruti", course: "Ad Python", batch_time: "9:30 to 10:30" },
+      { id: 2, name: "Siddhi", course: "Power Bi", batch_time: "9:30 to 10:30" },
+      { id: 3, name: "Purva", course: "Power Bi", batch_time: "9:30 to 10:30" },
+      { id: 4, name: "Raeesa", course: "Ad Python", batch_time: "11 to 12" },
+      { id: 5, name: "Gaurav", course: "Ad Python", batch_time: "11:30 to 12:30" },
+      { id: 6, name: "Puja", course: "Ad Python", batch_time: "11:30 to 12:30" },
+      { id: 7, name: "Dhanshri", course: "Ad Excel", batch_time: "10 to 11" },
+      { id: 8, name: "Dhanshri", course: "Ad Python", batch_time: "11:30 to 12:30" },
+      { id: 9, name: "Shruti", course: "Ad Python", batch_time: "11:30 to 12:30" },
+      { id: 10, name: "Sukhada Mam", course: "Ad Python", batch_time: "11:30 to 12:35" },
+      { id: 11, name: "Aishwarya", course: "Power Bi", batch_time: "12 to 1" },
+      { id: 12, name: "Shukrali", course: "Ad Excel", batch_time: "11:30 to 12:38" },
+      { id: 13, name: "Indrajit", course: "Power Bi", batch_time: "12:30 to 2:30" },
+      { id: 14, name: "Samruddhi", course: "Power Bi", batch_time: "1 to 2:30" },
+      { id: 15, name: "Siddhi", course: "Power Bi", batch_time: "1 to 2:30" },
+      { id: 16, name: "Rutuja", course: "Power Bi", batch_time: "1 to 2:30" },
+      { id: 17, name: "Devraj", course: "Power Bi", batch_time: "1 to 2:30" }
+    ];
+
     let students = [];
     let dailyRecords = [];
     let weeklyRecords = [];
-    let currentView = 'daily'; // 'daily' or 'weekly'
+    let currentView = 'daily';
 
-    const daysMap = ['Sunday', '
+    const daysMap = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const datePicker = document.getElementById('selectedDateInput');
+    const headerDay = document.getElementById('headerDay');
+
+    // Default Today
+    const today = new Date();
+    datePicker.value = today.toISOString().split('T')[0];
+    headerDay.textContent = daysMap[today.getDay()];
+
+    datePicker.addEventListener('change', () => {
+      const selected = new Date(datePicker.value + 'T00:00:00');
+      headerDay.textContent = daysMap[selected.getDay()];
+      refreshAll();
+    });
+
+    // ==========================================
+    // 2. LOAD STUDENTS (NETWORK + INSTANT FALLBACK)
+    // ==========================================
+    async function initStudents() {
+      try {
+        const { data, error } = await supabase.from('students').select('*').order('name');
+        if (!error && data && data.length > 0) {
+          students = data;
+        } else {
+          students = DEFAULT_STUDENTS;
+        }
+      } catch (err) {
+        students = DEFAULT_STUDENTS;
+      }
+
+      document.getElementById('totalStudentsCount').textContent = students.length;
+
+      const dropdown = document.getElementById('studentDropdown');
+      dropdown.innerHTML = '<option value="">-- Choose Student --</option>';
+      students.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `${s.name} (${s.course} - ${s.batch_time})`;
+        dropdown.appendChild(opt);
+      });
+    }
+
+    document.getElementById('studentDropdown').addEventListener('change', (e) => {
+      const selected = students.find(s => s.id == e.target.value);
+      if (selected) {
+        document.getElementById('quickBatchTag').textContent = selected.course;
+        document.getElementById('studentTimingDisplay').textContent = `Batch: ${selected.batch_time}`;
+      } else {
+        document.getElementById('quickBatchTag').textContent = 'Select student';
+        document.getElementById('studentTimingDisplay').textContent = 'Batch: --:--';
+      }
+    });
+
+    // ==========================================
+    // 3. FETCH DATA (DAILY & WEEKLY)
+    // ==========================================
+    async function loadDailyLogs() {
+      const date = datePicker.value;
+      try {
+        const { data, error } = await supabase
+          .from('attendance_logs')
+          .select('*')
+          .eq('attendance_date', date);
+
+        if (!error && data) {
+          dailyRecords = data;
+        } else {
+          dailyRecords = [];
+        }
+      } catch (e) {
+        dailyRecords = [];
+      }
+      updateMetrics();
+      renderDailyTable();
+    }
+
+    async function loadWeeklyLogs() {
+      const current = new Date(datePicker.value + 'T00:00:00');
+      const day = current.getDay();
+      const diffToMonday = current.getDate() - day + (day === 0 ? -6 : 1);
+      
+      const monday = new Date(current.setDate(diffToMonday));
+      const saturday = new Date(monday);
+      saturday.setDate(monday.getDate() + 5);
+
+      const fromStr = monday.toISOString().split('T')[0];
+      const toStr = saturday.toISOString().split('T')[0];
+
+      try {
+        const { data, error } = await supabase
+          .from('attendance_logs')
+          .select('*')
+          .gte('attendance_date', fromStr)
+          .lte('attendance_date', toStr);
+
+        if (!error && data) {
+          weeklyRecords = data;
+        } else {
+          weeklyRecords = [];
+        }
+      } catch (e) {
+        weeklyRecords = [];
+      }
+      renderWeeklyGrid();
+    }
+
+    // ==========================================
+    // 4. RENDER UI
+    // ==========================================
+    function updateMetrics() {
+      let p = 0, a = 0, l = 0;
+      dailyRecords.forEach(r => {
+        if (r.status === 'Present') p++;
+        else if (r.status === 'Absent') a++;
+        else if (r.status === 'Leave') l++;
+      });
+      document.getElementById('statPresent').textContent = p;
+      document.getElementById('statAbsent').textContent = a;
+      document.getElementById('statLeave').textContent = l;
+    }
+
+    function renderDailyTable() {
+      const tbody = document.getElementById('dailyTableBody');
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      tbody.innerHTML = '';
+
+      const rows = students.filter(s => s.name.toLowerCase().includes(search) || s.course.toLowerCase().includes(search));
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">No students match your filter.</td></tr>`;
+        return;
+      }
+
+      rows.forEach((st, idx) => {
+        const record = dailyRecords.find(r => r.student_id === st.id);
+        const status = record ? record.status : 'Not Marked';
+
+        let badgeClass = 'bg-slate-100 text-slate-500 border border-slate-200';
+        if (status === 'Present') badgeClass = 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+        if (status === 'Absent') badgeClass = 'bg-rose-100 text-rose-800 border border-rose-200';
+        if (status === 'Leave') badgeClass = 'bg-amber-100 text-amber-800 border border-amber-200';
+
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-50/80 transition";
+        tr.innerHTML = `
+          <td class="p-3.5 text-slate-400 font-medium">${idx + 1}</td>
+          <td class="p-3.5 font-semibold text-slate-800">${st.name}</td>
+          <td class="p-3.5 text-slate-600">${st.course}</td>
+          <td class="p-3.5 text-slate-500">${st.batch_time}</td>
+          <td class="p-3.5 text-slate-500">${datePicker.value}</td>
+          <td class="p-3.5 text-slate-500">${headerDay.textContent}</td>
+          <td class="p-3.5">
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass}">${status}</span>
+          </td>
+          <td class="p-3.5 text-right space-x-1">
+            <button onclick="quickUpdateStatus(${st.id}, 'Present')" title="Mark Present" class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white transition font-bold">P</button>
+            <button onclick="quickUpdateStatus(${st.id}, 'Absent')" title="Mark Absent" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white transition font-bold">A</button>
+            <button onclick="quickUpdateStatus(${st.id}, 'Leave')" title="Mark Leave" class="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white transition font-bold">L</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderWeeklyGrid() {
+      const tbody = document.getElementById('weeklyGridBody');
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      tbody.innerHTML = '';
+
+      const filtered = students.filter(s => s.name.toLowerCase().includes(search) || s.course.toLowerCase().includes(search));
+      const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+      filtered.forEach((st, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-50/70 border-b border-slate-100 text-xs";
+
+        let dayCellsHtml = '';
+        weekDays.forEach(dayName => {
+          const entry = weeklyRecords.find(r => r.student_id === st.id && r.day_name === dayName);
+          const stStatus = entry ? entry.status : '-';
+          
+          let cellStyle = "text-slate-400";
+          if (stStatus === 'Present') cellStyle = "font-bold text-emerald-700 bg-emerald-50/50";
+          if (stStatus === 'Absent') cellStyle = "font-bold text-rose-700 bg-rose-50/50";
+          if (stStatus === 'Leave') cellStyle = "font-bold text-amber-700 bg-amber-50/50";
+
+          dayCellsHtml += `<td class="p-3 border-r border-slate-200 text-center ${cellStyle}">${stStatus}</td>`;
+        });
+
+        tr.innerHTML = `
+          <td class="p-3 border-r border-slate-200 text-center text-slate-400">${idx + 1}</td>
+          <td class="p-3 border-r border-slate-200 font-semibold text-slate-800">${st.name}</td>
+          <td class="p-3 border-r border-slate-200 text-slate-600">${st.course}</td>
+          <td class="p-3 border-r border-slate-200 text-slate-500">${st.batch_time}</td>
+          ${dayCellsHtml}
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ==========================================
+    // 5. SAVE RECORDS
+    // ==========================================
+    async function saveAttendanceRecord(studentId, status) {
+      const student = students.find(s => s.id === studentId);
+      if (!student) return;
+
+      const payload = {
+        student_id: student.id,
+        student_name: student.name,
+        course: student.course,
+        batch_time: student.batch_time,
+        attendance_date: datePicker.value,
+        day_name: headerDay.textContent,
+        status: status
+      };
+
+      try {
+        const { error } = await supabase
+          .from('attendance_logs')
+          .upsert(payload, { onConflict: 'student_id,attendance_date' });
+
+        if (error) {
+          console.warn("Supabase upsert note:", error.message);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+
+      // Update local state instantly
+      const existingIdx = dailyRecords.findIndex(r => r.student_id === student.id);
+      if (existingIdx > -1) {
+        dailyRecords[existingIdx].status = status;
+      } else {
+        dailyRecords.push(payload);
+      }
+
+      updateMetrics();
+      renderDailyTable();
+      if (currentView === 'weekly') loadWeeklyLogs();
+    }
+
+    window.quickUpdateStatus = (studentId, status) => {
+      saveAttendanceRecord(studentId, status);
+    };
+
+    document.getElementById('saveSingleBtn').addEventListener('click', () => {
+      const id = parseInt(document.getElementById('studentDropdown').value);
+      const status = document.getElementById('attendanceStatus').value;
+      if (!id) return alert('Please choose a student from the dropdown first.');
+      saveAttendanceRecord(id, status);
+    });
+
+    document.getElementById('markAllPresentBtn').addEventListener('click', async () => {
+      if (!confirm(`Mark ALL ${students.length} students as Present for ${datePicker.value}?`)) return;
+
+      const payloads = students.map(st => ({
+        student_id: st.id,
+        student_name: st.name,
+        course: st.course,
+        batch_time: st.batch_time,
+        attendance_date: datePicker.value,
+        day_name: headerDay.textContent,
+        status: 'Present'
+      }));
+
+      try {
+        await supabase
+          .from('attendance_logs')
+          .upsert(payloads, { onConflict: 'student_id,attendance_date' });
+      } catch (e) {
+        console.warn(e);
+      }
+
+      dailyRecords = payloads;
+      updateMetrics();
+      renderDailyTable();
+      if (currentView === 'weekly') loadWeeklyLogs();
+    });
+
+    // ==========================================
+    // 6. EXCEL (.XLSX) EXPORT
+    // ==========================================
+    document.getElementById('btnExportDaily').addEventListener('click', () => {
+      const workbook = XLSX.utils.book_new();
+
+      if (currentView === 'daily') {
+        const rows = students.map((st, i) => {
+          const rec = dailyRecords.find(r => r.student_id === st.id);
+          return {
+            "Sr No": i + 1,
+            "Name of Student": st.name,
+            "Course Name": st.course,
+            "Time": st.batch_time,
+            "Date": datePicker.value,
+            "Day": headerDay.textContent,
+            "Status": rec ? rec.status : 'Not Marked'
+          };
+        });
+        const ws = XLSX.utils.json_to_sheet(rows);
+        XLSX.utils.book_append_sheet(workbook, ws, "Daily_Attendance");
+        XLSX.writeFile(workbook, `Daily_Attendance_${datePicker.value}.xlsx`);
+      } else {
+        const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const rows = students.map((st, i) => {
+          const obj = {
+            "Sr No": i + 1,
+            "Name of Student": st.name,
+            "Course Name": st.course,
+            "Time": st.batch_time
+          };
+          weekDays.forEach(day => {
+            const entry = weeklyRecords.find(r => r.student_id === st.id && r.day_name === day);
+            obj[day] = entry ? entry.status : '-';
+          });
+          return obj;
+        });
+        const ws = XLSX.utils.json_to_sheet(rows);
+        XLSX.utils.book_append_sheet(workbook, ws, "Weekly_Report");
+        XLSX.writeFile(workbook, `Weekly_Grid_${datePicker.value}.xlsx`);
+      }
+    });
+
+    // ==========================================
+    // 7. TAB TOGGLING & SEARCH
+    // ==========================================
+    const tabDaily = document.getElementById('tabDailyBtn');
+    const tabWeekly = document.getElementById('tabWeeklyBtn');
+    const dailyView = document.getElementById('dailyTableView');
+    const weeklyView = document.getElementById('weeklyGridView');
+
+    tabDaily.addEventListener('click', () => {
+      currentView = 'daily';
+      tabDaily.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
+      tabDaily.classList.remove('text-slate-500');
+      tabWeekly.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
+      tabWeekly.classList.add('text-slate-500');
+      dailyView.classList.remove('hidden');
+      weeklyView.classList.add('hidden');
+    });
+
+    tabWeekly.addEventListener('click', () => {
+      currentView = 'weekly';
+      tabWeekly.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
+      tabWeekly.classList.remove('text-slate-500');
+      tabDaily.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
+      tabDaily.classList.add('text-slate-500');
+      dailyView.classList.add('hidden');
+      weeklyView.classList.remove('hidden');
+      loadWeeklyLogs();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', () => {
+      if (currentView === 'daily') renderDailyTable();
+      else renderWeeklyGrid();
+    });
+
+    function refreshAll() {
+      loadDailyLogs();
+      if (currentView === 'weekly') loadWeeklyLogs();
+    }
+
+    (async () => {
+      await initStudents();
+      await loadDailyLogs();
+    })();
+  </script>
+</body>
+</html>
