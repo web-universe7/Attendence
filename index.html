@@ -11,7 +11,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- SheetJS for Excel (.xlsx) Export -->
   <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
-  <!-- FontAwesome for icons -->
+  <!-- FontAwesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 
   <style>
@@ -31,7 +31,7 @@
         </div>
         <div>
           <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Attendance Manager</h1>
-          <p class="text-xs sm:text-sm text-slate-500">Live cloud sync with Supabase & Excel generation</p>
+          <p class="text-xs sm:text-sm text-slate-500">Live attendance sync with Supabase & Excel view</p>
         </div>
       </div>
 
@@ -61,7 +61,7 @@
           <div class="sm:col-span-2">
             <label class="block text-xs font-semibold text-slate-600 mb-1.5">Select Student</label>
             <select id="studentDropdown" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
-              <option value="">Fetching student list...</option>
+              <option value="">Choose student...</option>
             </select>
           </div>
 
@@ -115,7 +115,7 @@
 
         <div class="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200 flex justify-between">
           <span>Enrolled Students:</span>
-          <span class="font-bold text-slate-700" id="totalStudentsCount">0</span>
+          <span class="font-bold text-slate-700" id="totalStudentsCount">17</span>
         </div>
       </div>
     </div>
@@ -203,14 +203,14 @@
 
   <script>
     // ==========================================
-    // 1. SUPABASE CONFIGURATION
+    // 1. SUPABASE CREDENTIALS & INITIALIZATION
     // ==========================================
     const SUPABASE_URL = "https://rpmxhupvuldehlnoyxro.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_kmPyz-nxApvxIw7s4Qp4eA_CEc72LEU";
     const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Guaranteed Master Roster Fallback (Matches your attendance sheet)
-    const DEFAULT_STUDENTS = [
+    // Guaranteed Attendance Sheet Students Roster
+    const MASTER_STUDENTS = [
       { id: 1, name: "Shruti", course: "Ad Python", batch_time: "9:30 to 10:30" },
       { id: 2, name: "Siddhi", course: "Power Bi", batch_time: "9:30 to 10:30" },
       { id: 3, name: "Purva", course: "Power Bi", batch_time: "9:30 to 10:30" },
@@ -230,7 +230,7 @@
       { id: 17, name: "Devraj", course: "Power Bi", batch_time: "1 to 2:30" }
     ];
 
-    let students = [];
+    let students = [...MASTER_STUDENTS];
     let dailyRecords = [];
     let weeklyRecords = [];
     let currentView = 'daily';
@@ -239,7 +239,7 @@
     const datePicker = document.getElementById('selectedDateInput');
     const headerDay = document.getElementById('headerDay');
 
-    // Default Today
+    // Initialize Default Today
     const today = new Date();
     datePicker.value = today.toISOString().split('T')[0];
     headerDay.textContent = daysMap[today.getDay()];
@@ -251,18 +251,17 @@
     });
 
     // ==========================================
-    // 2. LOAD STUDENTS (NETWORK + INSTANT FALLBACK)
+    // 2. POPULATE STUDENTS DROPDOWN
     // ==========================================
     async function initStudents() {
+      // Try to load any updated list from Supabase, or keep master roster
       try {
         const { data, error } = await supabase.from('students').select('*').order('name');
         if (!error && data && data.length > 0) {
           students = data;
-        } else {
-          students = DEFAULT_STUDENTS;
         }
-      } catch (err) {
-        students = DEFAULT_STUDENTS;
+      } catch (e) {
+        console.warn("Using offline student roster:", e);
       }
 
       document.getElementById('totalStudentsCount').textContent = students.length;
@@ -289,7 +288,7 @@
     });
 
     // ==========================================
-    // 3. FETCH DATA (DAILY & WEEKLY)
+    // 3. FETCH ATTENDANCE DATA
     // ==========================================
     async function loadDailyLogs() {
       const date = datePicker.value;
@@ -301,11 +300,9 @@
 
         if (!error && data) {
           dailyRecords = data;
-        } else {
-          dailyRecords = [];
         }
-      } catch (e) {
-        dailyRecords = [];
+      } catch (err) {
+        console.warn("Fetch daily error:", err);
       }
       updateMetrics();
       renderDailyTable();
@@ -332,17 +329,15 @@
 
         if (!error && data) {
           weeklyRecords = data;
-        } else {
-          weeklyRecords = [];
         }
-      } catch (e) {
-        weeklyRecords = [];
+      } catch (err) {
+        console.warn("Fetch weekly error:", err);
       }
       renderWeeklyGrid();
     }
 
     // ==========================================
-    // 4. RENDER UI
+    // 4. RENDER UI TABLES
     // ==========================================
     function updateMetrics() {
       let p = 0, a = 0, l = 0;
@@ -436,7 +431,7 @@
     }
 
     // ==========================================
-    // 5. SAVE RECORDS
+    // 5. SAVE & SYNC ATTENDANCE
     // ==========================================
     async function saveAttendanceRecord(studentId, status) {
       const student = students.find(s => s.id === studentId);
@@ -452,28 +447,25 @@
         status: status
       };
 
-      try {
-        const { error } = await supabase
-          .from('attendance_logs')
-          .upsert(payload, { onConflict: 'student_id,attendance_date' });
-
-        if (error) {
-          console.warn("Supabase upsert note:", error.message);
-        }
-      } catch (err) {
-        console.error(err);
-      }
-
-      // Update local state instantly
+      // 1. Instant local update
       const existingIdx = dailyRecords.findIndex(r => r.student_id === student.id);
       if (existingIdx > -1) {
         dailyRecords[existingIdx].status = status;
       } else {
         dailyRecords.push(payload);
       }
-
       updateMetrics();
       renderDailyTable();
+
+      // 2. Cloud Supabase background sync
+      try {
+        await supabase
+          .from('attendance_logs')
+          .upsert(payload, { onConflict: 'student_id,attendance_date' });
+      } catch (err) {
+        console.warn("Supabase sync:", err);
+      }
+
       if (currentView === 'weekly') loadWeeklyLogs();
     }
 
@@ -501,22 +493,25 @@
         status: 'Present'
       }));
 
+      // Instant local update
+      dailyRecords = payloads;
+      updateMetrics();
+      renderDailyTable();
+
+      // Cloud background sync
       try {
         await supabase
           .from('attendance_logs')
           .upsert(payloads, { onConflict: 'student_id,attendance_date' });
       } catch (e) {
-        console.warn(e);
+        console.warn("Bulk sync:", e);
       }
 
-      dailyRecords = payloads;
-      updateMetrics();
-      renderDailyTable();
       if (currentView === 'weekly') loadWeeklyLogs();
     });
 
     // ==========================================
-    // 6. EXCEL (.XLSX) EXPORT
+    // 6. EXCEL (.XLSX) EXPORT FUNCTIONALITY
     // ==========================================
     document.getElementById('btnExportDaily').addEventListener('click', () => {
       const workbook = XLSX.utils.book_new();
@@ -597,6 +592,7 @@
       if (currentView === 'weekly') loadWeeklyLogs();
     }
 
+    // Boot App
     (async () => {
       await initStudents();
       await loadDailyLogs();
