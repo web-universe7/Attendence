@@ -4,145 +4,124 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Student Attendance Management</title>
+  
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS Client v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- SheetJS for local Excel Export -->
   <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <!-- FontAwesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body { font-family: 'Inter', sans-serif; }
   </style>
 </head>
-<body class="bg-slate-50 min-h-screen text-slate-800 p-4 sm:p-6 lg:p-8">
+<body class="bg-slate-100 min-h-screen text-slate-800 p-4 sm:p-6 lg:p-8">
 
-  <div class="max-w-7xl mx-auto space-y-6">
+  <div class="max-w-4xl mx-auto space-y-6">
 
-    <!-- Top Bar -->
+    <!-- Header Section -->
     <header class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
       <div class="flex items-center gap-3">
-        <div class="w-11 h-11 bg-indigo-600 rounded-xl flex items-center justify-center text-white text-lg shadow-md shadow-indigo-100">
+        <div class="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white text-xl shadow-md">
           <i class="fa-solid fa-clipboard-user"></i>
         </div>
         <div>
-          <h1 class="text-xl font-bold text-slate-900 tracking-tight">Attendance Manager</h1>
-          <p class="text-xs text-slate-500">Live Supabase Sync & Excel Generation</p>
+          <h1 class="text-xl font-bold text-slate-900 tracking-tight">Attendance Portal</h1>
+          <p class="text-xs text-slate-500">Live cloud sync with Supabase & Excel generation</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-3 bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl text-xs sm:text-sm">
+      <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 px-4 py-2 rounded-xl text-sm">
         <div class="flex items-center gap-2 text-indigo-700 font-semibold">
           <i class="fa-regular fa-calendar-days"></i>
-          <span id="headerDay">Day</span>
+          <span id="attDay">--</span>
         </div>
         <span class="text-slate-300">|</span>
-        <input type="date" id="selectedDateInput" class="bg-transparent font-medium text-slate-700 focus:outline-none cursor-pointer" />
+        <input type="text" id="attDate" readonly class="bg-transparent font-semibold text-slate-700 w-28 focus:outline-none cursor-default" />
       </div>
     </header>
 
-    <!-- Controls & Metrics -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Main Attendance Input Card -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
+      <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-user-check text-indigo-600"></i> Record Student Attendance
+      </h2>
 
-      <!-- Form Box -->
-      <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-        <div class="flex justify-between items-center mb-4">
-          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <i class="fa-solid fa-user-check text-indigo-600"></i> Mark Single Attendance
-          </h2>
-          <span class="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded-md font-medium" id="quickBatchTag">Select student</span>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+        <!-- Student Selection -->
+        <div class="sm:col-span-3">
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Select Student</label>
+          <select id="studentSelect" class="w-full border border-slate-300 rounded-xl p-3 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="">-- Choose Student --</option>
+          </select>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-          <div class="sm:col-span-2">
-            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Select Student</label>
-            <select id="studentDropdown" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-              <option value="">Choose student...</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Status</label>
-            <select id="attendanceStatus" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-              <option value="Present" class="text-emerald-700">🟢 Present</option>
-              <option value="Absent" class="text-rose-700">🔴 Absent</option>
-              <option value="Leave" class="text-amber-700">🟡 Leave</option>
-            </select>
-          </div>
+        <!-- Auto-Detected Course Name -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Course Name</label>
+          <input type="text" id="courseField" readonly class="w-full bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-sm font-semibold text-slate-700" placeholder="Auto-detected" />
         </div>
 
-        <div class="mt-4 flex flex-wrap justify-between items-center gap-3 pt-4 border-t border-slate-100">
-          <div class="text-xs text-slate-500 flex items-center gap-2">
-            <i class="fa-solid fa-clock text-slate-400"></i>
-            <span id="studentTimingDisplay">Batch: --:--</span>
-          </div>
+        <!-- Auto-Detected Batch Time -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Batch Time</label>
+          <input type="text" id="timeField" readonly class="w-full bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-sm font-semibold text-slate-700" placeholder="Auto-detected" />
+        </div>
 
-          <div class="flex items-center gap-2">
-            <button id="markAllPresentBtn" class="border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg transition">
-              <i class="fa-solid fa-check-double text-emerald-600 mr-1"></i> Mark All Present
-            </button>
-            <button id="saveSingleBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-5 py-2 rounded-lg shadow-sm transition">
-              <i class="fa-solid fa-floppy-disk mr-1"></i> Save Record
-            </button>
+        <!-- Attendance Status Options -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Remark</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <label class="flex items-center justify-center p-2.5 border rounded-xl cursor-pointer has-[:checked]:bg-emerald-50 has-[:checked]:border-emerald-500 has-[:checked]:text-emerald-700 font-bold text-xs">
+              <input type="radio" name="attStatus" value="P" checked class="hidden" /> 🟢 P
+            </label>
+            <label class="flex items-center justify-center p-2.5 border rounded-xl cursor-pointer has-[:checked]:bg-rose-50 has-[:checked]:border-rose-500 has-[:checked]:text-rose-700 font-bold text-xs">
+              <input type="radio" name="attStatus" value="A" class="hidden" /> 🔴 A
+            </label>
+            <label class="flex items-center justify-center p-2.5 border rounded-xl cursor-pointer has-[:checked]:bg-amber-50 has-[:checked]:border-amber-500 has-[:checked]:text-amber-700 font-bold text-xs">
+              <input type="radio" name="attStatus" value="L" class="hidden" /> 🟡 L
+            </label>
           </div>
         </div>
       </div>
 
-      <!-- Overview Cards -->
-      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
-        <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-chart-pie text-indigo-600"></i> Daily Summary
-        </h2>
-
-        <div class="grid grid-cols-3 gap-3 my-4">
-          <div class="bg-emerald-50 border border-emerald-100 p-3 rounded-xl text-center">
-            <p class="text-[11px] font-semibold text-emerald-700 uppercase">Present</p>
-            <p class="text-2xl font-bold text-emerald-800 mt-1" id="statPresent">0</p>
-          </div>
-          <div class="bg-rose-50 border border-rose-100 p-3 rounded-xl text-center">
-            <p class="text-[11px] font-semibold text-rose-700 uppercase">Absent</p>
-            <p class="text-2xl font-bold text-rose-800 mt-1" id="statAbsent">0</p>
-          </div>
-          <div class="bg-amber-50 border border-amber-100 p-3 rounded-xl text-center">
-            <p class="text-[11px] font-semibold text-amber-700 uppercase">Leave</p>
-            <p class="text-2xl font-bold text-amber-800 mt-1" id="statLeave">0</p>
-          </div>
-        </div>
-
-        <div class="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200 flex justify-between">
-          <span>Enrolled Students:</span>
-          <span class="font-bold text-slate-700" id="totalStudentsCount">17</span>
-        </div>
+      <!-- Action Buttons & Notification -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
+        <p id="feedbackMsg" class="text-xs font-bold hidden"></p>
+        <button id="saveBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition text-sm flex items-center gap-2 ml-auto">
+          <i class="fa-solid fa-floppy-disk"></i> Save Record
+        </button>
       </div>
     </div>
 
-    <!-- Attendance Grid Table -->
+    <!-- Attendance Table & File Download -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-      <div class="p-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
-        <div class="relative">
-          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-          <input type="text" id="searchInput" placeholder="Search student or course..." class="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none w-48 sm:w-64" />
-        </div>
-        <button id="btnExportDaily" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-sm transition flex items-center gap-1.5">
-          <i class="fa-solid fa-file-excel"></i> Export Snapshot (.xlsx)
+      <div class="p-4 border-b border-slate-200 flex justify-between items-center">
+        <h3 class="text-sm font-bold text-slate-700">Today's Recorded Logs</h3>
+        <button id="exportExcelBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center gap-1.5">
+          <i class="fa-solid fa-file-excel"></i> Export to Excel (.xlsx)
         </button>
       </div>
 
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs sm:text-sm">
-          <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider">
+          <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 uppercase font-semibold text-[11px]">
             <tr>
-              <th class="p-3.5">#</th>
+              <th class="p-3.5">Date</th>
+              <th class="p-3.5">Day</th>
               <th class="p-3.5">Student Name</th>
               <th class="p-3.5">Course</th>
               <th class="p-3.5">Batch Time</th>
-              <th class="p-3.5">Date</th>
-              <th class="p-3.5">Day</th>
-              <th class="p-3.5">Status</th>
-              <th class="p-3.5 text-right">Quick Toggle</th>
+              <th class="p-3.5">Attendance</th>
             </tr>
           </thead>
-          <tbody id="dailyTableBody" class="divide-y divide-slate-100">
+          <tbody id="logsTableBody" class="divide-y divide-slate-100">
             <tr>
-              <td colspan="8" class="p-8 text-center text-slate-400">Loading roster...</td>
+              <td colspan="6" class="p-6 text-center text-slate-400">Loading today's records...</td>
             </tr>
           </tbody>
         </table>
@@ -152,222 +131,173 @@
   </div>
 
   <script>
-    // Supabase Initialization
+    // 1. SUPABASE CLIENT INITIALIZATION
     const SUPABASE_URL = "https://rpmxhupvuldhefnoyxro.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_kmPyz-nxApvxIw7s4Qp4eA_CEc72LEU";
-    const dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const MASTER_ROSTER = [
-      { id: 1, name: "Shruti", course: "Ad Python", batch_time: "9:30 to 10:30" },
-      { id: 2, name: "Siddhi", course: "Power Bi", batch_time: "9:30 to 10:30" },
-      { id: 3, name: "Purva", course: "Power Bi", batch_time: "9:30 to 10:30" },
-      { id: 4, name: "Raeesa", course: "Ad Python", batch_time: "11 to 12" },
-      { id: 5, name: "Gaurav", course: "Ad Python", batch_time: "11:30 to 12:30" },
-      { id: 6, name: "Puja", course: "Ad Python", batch_time: "11:30 to 12:30" },
-      { id: 7, name: "Dhanshri", course: "Ad Excel", batch_time: "10 to 11" },
-      { id: 8, name: "Dhanshri", course: "Ad Python", batch_time: "11:30 to 12:30" },
-      { id: 9, name: "Shruti", course: "Ad Python", batch_time: "11:30 to 12:30" },
-      { id: 10, name: "Sukhada Mam", course: "Ad Python", batch_time: "11:30 to 12:35" },
-      { id: 11, name: "Aishwarya", course: "Power Bi", batch_time: "12 to 1" },
-      { id: 12, name: "Shukrali", course: "Ad Excel", batch_time: "11:30 to 12:38" },
-      { id: 13, name: "Indrajit", course: "Power Bi", batch_time: "12:30 to 2:30" },
-      { id: 14, name: "Samruddhi", course: "Power Bi", batch_time: "1 to 2:30" },
-      { id: 15, name: "Siddhi", course: "Power Bi", batch_time: "1 to 2:30" },
-      { id: 16, name: "Rutuja", course: "Power Bi", batch_time: "1 to 2:30" },
-      { id: 17, name: "Devraj", course: "Power Bi", batch_time: "1 to 2:30" }
+    // 2. 15 Student Master Roster
+    const studentList = [
+      { name: "Shruti", course: "Ad Python", time: "9:30 to 10:30" },
+      { name: "Siddhi", course: "Power Bi", time: "9:30 to 10:30" },
+      { name: "Purva", course: "Power Bi", time: "9:30 to 10:30" },
+      { name: "Raeesa", course: "Ad Python", time: "11 to 12" },
+      { name: "gaurav", course: "python", time: "10:00 to 12:00" },
+      { name: "Puja", course: "Ad Python", time: "11:30 to 12:30" },
+      { name: "Dhanshri (Excel)", course: "Ad Excel", time: "10 to 11" },
+      { name: "Dhanshri (Python)", course: "Ad Python", time: "11:30 to 12:30" },
+      { name: "Shruti (Batch 2)", course: "Ad Python", time: "11:30 to 12:30" },
+      { name: "Sukhada Mam", course: "Ad Python", time: "11:30 to 12:35" },
+      { name: "Aishwarya", course: "Power Bi", time: "12 to 1" },
+      { name: "Shukrali", course: "Ad Excel", time: "11:30 to 12:38" },
+      { name: "Indrajit", course: "Power Bi", time: "12:30 to 2:30" },
+      { name: "Samruddhi", course: "Power Bi", time: "1 to 2:30" },
+      { name: "Devraj", course: "Power Bi", time: "1 to 2:30" }
     ];
 
-    let students = [...MASTER_ROSTER];
-    let dailyRecords = [];
-    const daysMap = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    let currentLogs = [];
 
-    const datePicker = document.getElementById('selectedDateInput');
-    const headerDay = document.getElementById('headerDay');
-    const today = new Date();
-    datePicker.value = today.toISOString().split('T')[0];
-    headerDay.textContent = daysMap[today.getDay()];
+    // 3. Auto-Detect Current Date and Day (DD-MM-YYYY format)
+    const now = new Date();
+    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    const formattedDate = `${dd}-${mm}-${yyyy}`;
 
-    datePicker.addEventListener('change', () => {
-      const selected = new Date(datePicker.value + 'T00:00:00');
-      headerDay.textContent = daysMap[selected.getDay()];
-      loadAttendance();
+    document.getElementById("attDate").value = formattedDate;
+    document.getElementById("attDay").textContent = days[now.getDay()];
+
+    // 4. Fill Student Dropdown
+    const select = document.getElementById("studentSelect");
+    studentList.forEach((s, idx) => {
+      const opt = document.createElement("option");
+      opt.value = idx;
+      opt.textContent = `${s.name} (${s.course} - ${s.time})`;
+      select.appendChild(opt);
     });
 
-    function initRosterDropdown() {
-      const dd = document.getElementById('studentDropdown');
-      dd.innerHTML = '<option value="">-- Choose Student --</option>';
-      students.forEach(s => {
-        const opt = document.createElement('option');
-        opt.value = s.id;
-        opt.textContent = `${s.name} (${s.course} - ${s.batch_time})`;
-        dd.appendChild(opt);
-      });
-      document.getElementById('totalStudentsCount').textContent = students.length;
-    }
-
-    document.getElementById('studentDropdown').addEventListener('change', (e) => {
-      const selected = students.find(s => s.id == e.target.value);
-      if (selected) {
-        document.getElementById('quickBatchTag').textContent = selected.course;
-        document.getElementById('studentTimingDisplay').textContent = `Batch: ${selected.batch_time}`;
+    select.addEventListener("change", (e) => {
+      const s = studentList[e.target.value];
+      if (s) {
+        document.getElementById("courseField").value = s.course;
+        document.getElementById("timeField").value = s.time;
       } else {
-        document.getElementById('quickBatchTag').textContent = 'Select student';
-        document.getElementById('studentTimingDisplay').textContent = 'Batch: --:--';
+        document.getElementById("courseField").value = "";
+        document.getElementById("timeField").value = "";
       }
     });
 
-    async function loadAttendance() {
-      const date = datePicker.value;
+    // 5. Load Today's Records from Supabase
+    async function fetchLogs() {
       try {
-        const { data, error } = await dbClient
-          .from('attendance_logs')
+        const { data, error } = await client
+          .from('daily_attendance')
           .select('*')
-          .eq('attendance_date', date);
+          .eq('attendance_date', formattedDate)
+          .order('id', { ascending: true });
 
         if (!error && data) {
-          dailyRecords = data;
+          currentLogs = data;
+          renderTable();
         }
       } catch (err) {
-        console.warn("Offline fallback for records:", err);
+        console.warn(err);
       }
-      updateMetrics();
-      renderTable();
-    }
-
-    function updateMetrics() {
-      let p = 0, a = 0, l = 0;
-      dailyRecords.forEach(r => {
-        if (r.status === 'Present') p++;
-        else if (r.status === 'Absent') a++;
-        else if (r.status === 'Leave') l++;
-      });
-      document.getElementById('statPresent').textContent = p;
-      document.getElementById('statAbsent').textContent = a;
-      document.getElementById('statLeave').textContent = l;
     }
 
     function renderTable() {
-      const tbody = document.getElementById('dailyTableBody');
-      const search = document.getElementById('searchInput').value.toLowerCase();
-      tbody.innerHTML = '';
+      const tbody = document.getElementById("logsTableBody");
+      tbody.innerHTML = "";
 
-      const filtered = students.filter(s => s.name.toLowerCase().includes(search) || s.course.toLowerCase().includes(search));
+      if (currentLogs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">No records saved yet for today.</td></tr>`;
+        return;
+      }
 
-      filtered.forEach((st, idx) => {
-        const rec = dailyRecords.find(r => r.student_id === st.id);
-        const status = rec ? rec.status : 'Not Marked';
+      currentLogs.forEach(r => {
+        let badgeColor = "bg-slate-100 text-slate-600";
+        if (r.attendance_status === 'P') badgeColor = "bg-emerald-100 text-emerald-800 border border-emerald-200";
+        if (r.attendance_status === 'A') badgeColor = "bg-rose-100 text-rose-800 border border-rose-200";
+        if (r.attendance_status === 'L') badgeColor = "bg-amber-100 text-amber-800 border border-amber-200";
 
-        let badgeClass = 'bg-slate-100 text-slate-500 border border-slate-200';
-        if (status === 'Present') badgeClass = 'bg-emerald-100 text-emerald-800 border border-emerald-200';
-        if (status === 'Absent') badgeClass = 'bg-rose-100 text-rose-800 border border-rose-200';
-        if (status === 'Leave') badgeClass = 'bg-amber-100 text-amber-800 border border-amber-200';
-
-        const tr = document.createElement('tr');
-        tr.className = "hover:bg-slate-50/80 transition";
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50 transition";
         tr.innerHTML = `
-          <td class="p-3.5 text-slate-400 font-medium">${idx + 1}</td>
-          <td class="p-3.5 font-semibold text-slate-800">${st.name}</td>
-          <td class="p-3.5 text-slate-600">${st.course}</td>
-          <td class="p-3.5 text-slate-500">${st.batch_time}</td>
-          <td class="p-3.5 text-slate-500">${datePicker.value}</td>
-          <td class="p-3.5 text-slate-500">${headerDay.textContent}</td>
-          <td class="p-3.5"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badgeClass}">${status}</span></td>
-          <td class="p-3.5 text-right space-x-1">
-            <button onclick="markStatus(${st.id}, 'Present')" class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white transition font-bold">P</button>
-            <button onclick="markStatus(${st.id}, 'Absent')" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white transition font-bold">A</button>
-            <button onclick="markStatus(${st.id}, 'Leave')" class="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white transition font-bold">L</button>
-          </td>
+          <td class="p-3.5 font-medium text-slate-600">${r.attendance_date}</td>
+          <td class="p-3.5 text-slate-600">${r.day_name}</td>
+          <td class="p-3.5 font-semibold text-slate-800">${r.student_name}</td>
+          <td class="p-3.5 text-slate-600">${r.course_name}</td>
+          <td class="p-3.5 text-slate-500">${r.batch_time}</td>
+          <td class="p-3.5"><span class="px-2.5 py-1 rounded-md text-xs font-bold ${badgeColor}">${r.attendance_status}</span></td>
         `;
         tbody.appendChild(tr);
       });
     }
 
-    async function markStatus(studentId, status) {
-      const st = students.find(s => s.id === studentId);
-      if (!st) return;
+    // 6. Save Record (Upsert into Supabase)
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const idx = select.value;
+      if (idx === "") return alert("Please select a student first.");
 
+      const s = studentList[idx];
+      const status = document.querySelector('input[name="attStatus"]:checked').value;
       const payload = {
-        student_id: st.id,
-        student_name: st.name,
-        course: st.course,
-        batch_time: st.batch_time,
-        attendance_date: datePicker.value,
-        day_name: headerDay.textContent,
-        status: status
+        attendance_date: formattedDate,
+        day_name: days[now.getDay()],
+        student_name: s.name,
+        course_name: s.course,
+        batch_time: s.time,
+        attendance_status: status
       };
 
-      // Update UI immediately
-      const idx = dailyRecords.findIndex(r => r.student_id === studentId);
-      if (idx > -1) dailyRecords[idx].status = status;
-      else dailyRecords.push(payload);
-      updateMetrics();
-      renderTable();
+      const btn = document.getElementById("saveBtn");
+      const msg = document.getElementById("feedbackMsg");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
 
-      // Upsert to Cloud Database
       try {
-        await dbClient.from('attendance_logs').upsert(payload, { onConflict: 'student_id,attendance_date' });
-      } catch (e) {
-        console.warn("DB Sync Error:", e);
+        const { error } = await client
+          .from('daily_attendance')
+          .upsert(payload, { onConflict: 'student_name,attendance_date' });
+
+        if (error) throw error;
+
+        msg.textContent = `✓ Successfully recorded ${s.name} as ${status}!`;
+        msg.className = "text-xs font-bold text-emerald-600 block";
+        setTimeout(() => msg.className = "hidden", 3500);
+
+        fetchLogs();
+      } catch (err) {
+        msg.textContent = "Failed to sync to database: " + err.message;
+        msg.className = "text-xs font-bold text-rose-600 block";
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Save Record`;
       }
-    }
-
-    window.markStatus = markStatus;
-
-    document.getElementById('saveSingleBtn').addEventListener('click', () => {
-      const id = parseInt(document.getElementById('studentDropdown').value);
-      const status = document.getElementById('attendanceStatus').value;
-      if (!id) return alert('Select a student first.');
-      markStatus(id, status);
     });
 
-    document.getElementById('markAllPresentBtn').addEventListener('click', async () => {
-      if (!confirm(`Mark all ${students.length} students as Present?`)) return;
+    // 7. Local Excel Export Matching Workbook Columns
+    document.getElementById("exportExcelBtn").addEventListener("click", () => {
+      if (currentLogs.length === 0) return alert("No records to export yet.");
 
-      const payloads = students.map(st => ({
-        student_id: st.id,
-        student_name: st.name,
-        course: st.course,
-        batch_time: st.batch_time,
-        attendance_date: datePicker.value,
-        day_name: headerDay.textContent,
-        status: 'Present'
+      const exportRows = currentLogs.map(r => ({
+        "Date": r.attendance_date,
+        "Day": r.day_name,
+        "Student Name": r.student_name,
+        "Course": r.course_name,
+        "Batch time": r.batch_time,
+        "Attendance": r.attendance_status
       }));
 
-      dailyRecords = payloads;
-      updateMetrics();
-      renderTable();
-
-      try {
-        await dbClient.from('attendance_logs').upsert(payloads, { onConflict: 'student_id,attendance_date' });
-      } catch (e) {
-        console.warn(e);
-      }
-    });
-
-    document.getElementById('searchInput').addEventListener('input', renderTable);
-
-    document.getElementById('btnExportDaily').addEventListener('click', () => {
-      const rows = students.map((st, i) => {
-        const rec = dailyRecords.find(r => r.student_id === st.id);
-        return {
-          "Sr No": i + 1,
-          "Student Name": st.name,
-          "Course": st.course,
-          "Batch Time": st.batch_time,
-          "Date": datePicker.value,
-          "Day": headerDay.textContent,
-          "Status": rec ? rec.status : 'Not Marked'
-        };
-      });
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.json_to_sheet(rows);
-      XLSX.utils.book_append_sheet(wb, ws, "Attendance");
-      XLSX.writeFile(wb, `Attendance_${datePicker.value}.xlsx`);
+      const ws = XLSX.utils.json_to_sheet(exportRows);
+      XLSX.utils.book_append_sheet(wb, ws, "Student_Attendance_Template");
+      XLSX.writeFile(wb, `Student_Attendance_${formattedDate}.xlsx`);
     });
 
-    // Run on startup
-    initRosterDropdown();
-    loadAttendance();
+    // Initialize logs on load
+    fetchLogs();
   </script>
 </body>
 </html>
