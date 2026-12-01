@@ -131,10 +131,11 @@
   </div>
 
   <script>
-    // 1. SUPABASE CLIENT INITIALIZATION
-    const SUPABASE_URL = "https://rpmxhupvuldhefnoyxro.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_kmPyz-nxApvxIw7s4Qp4eA_CEc72LEU";
-    const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+   // Correct Project Reference (dehf) & Verified anon key
+   const SUPABASE_URL = "https://rpmxhupvuldehfnoyxro.supabase.co";
+   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJwbXhodXB2dWxkZWhmbm95eHJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDg3MzksImV4cCI6MjExMTY4NDczOX0.-w8qWVBxzek6d9VOnnr3QNszW0WveYgIRoZkCPtFm2c";
+
+   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     // 2. 15 Student Master Roster
     const studentList = [
