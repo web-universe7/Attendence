@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Attendance Management</title>
+  <title>Excel Computers | Student Attendance Portal</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase JS Client v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- SheetJS for local Excel Export -->
+  <!-- SheetJS for Excel Export -->
   <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
   <!-- FontAwesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
@@ -17,13 +17,26 @@
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body { font-family: 'Inter', sans-serif; }
+    input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
+    .brand-excel { color: #1688c9; }
+    .brand-computers { color: #e7474d; }
   </style>
 </head>
-<body class="bg-slate-100 min-h-screen text-slate-800 p-4 sm:p-6 lg:p-8">
+<body class="bg-slate-100 min-h-screen text-slate-800 p-3 sm:p-6 lg:p-8">
 
   <div class="max-w-4xl mx-auto space-y-6">
 
-    <!-- Header Section -->
+    <div class="bg-white px-5 py-4 rounded-2xl shadow-sm border border-slate-200" aria-label="Excel Computers">
+      <div class="text-2xl sm:text-3xl font-extrabold leading-none tracking-tight" aria-label="Excel Computers">
+        <span class="brand-excel">EXCEL</span>
+        <span class="brand-computers ml-2">COMPUTERS</span>
+      </div>
+      <p class="mt-1 text-[10px] sm:text-xs font-bold tracking-wide text-slate-800">
+        THE COMPLETE SOLUTION IN COMPUTER EDUCATION
+      </p>
+    </div>
+
+    <!-- Header Section with Date Picker -->
     <header class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
       <div class="flex items-center gap-3">
         <div class="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white text-xl shadow-md">
@@ -35,44 +48,60 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 px-4 py-2 rounded-xl text-sm">
-        <div class="flex items-center gap-2 text-indigo-700 font-semibold">
-          <i class="fa-regular fa-calendar-days"></i>
+      <!-- Calendar Selection -->
+      <div class="flex items-center gap-3 bg-slate-50 border border-slate-300 px-4 py-2 rounded-xl text-sm shadow-inner">
+        <div class="flex items-center gap-2 text-indigo-700 font-bold">
+          <i class="fa-regular fa-calendar-days text-base"></i>
           <span id="attDay">--</span>
         </div>
         <span class="text-slate-300">|</span>
-        <input type="text" id="attDate" readonly class="bg-transparent font-semibold text-slate-700 w-28 focus:outline-none cursor-default" />
+        <input 
+          type="date" 
+          id="calendarPicker" 
+          class="bg-transparent font-bold text-slate-700 focus:outline-none cursor-pointer text-sm" 
+        />
       </div>
     </header>
 
-    <!-- Main Attendance Input Card -->
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
-      <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-        <i class="fa-solid fa-user-check text-indigo-600"></i> Record Student Attendance
-      </h2>
+    <!-- Main Attendance Form Card -->
+    <div id="formContainer" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5 transition-all">
+      <div class="flex justify-between items-center">
+        <h2 id="formTitle" class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-user-check text-indigo-600"></i> Record Student Attendance
+        </h2>
+        <span id="modeBadge" class="hidden text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+          <i class="fa-solid fa-pen"></i> Editing Existing Entry
+        </span>
+      </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
         <!-- Student Selection -->
-        <div class="sm:col-span-3">
-          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Select Student</label>
+        <div class="sm:col-span-4">
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Select Student (Fixed Unique ID)</label>
           <select id="studentSelect" class="w-full border border-slate-300 rounded-xl p-3 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
             <option value="">-- Choose Student --</option>
           </select>
         </div>
 
-        <!-- Auto-Detected Course Name -->
+        <!-- Student Number Field -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Student Number</label>
+          <input type="text" id="idField" readonly class="w-full bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-sm font-bold text-indigo-600 text-center" placeholder="Number" />
+        </div>
+
+        <!-- Course Name -->
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1.5">Course Name</label>
           <input type="text" id="courseField" readonly class="w-full bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-sm font-semibold text-slate-700" placeholder="Auto-detected" />
         </div>
 
-        <!-- Auto-Detected Batch Time -->
+        <!-- Batch Time -->
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1.5">Batch Time</label>
           <input type="text" id="timeField" readonly class="w-full bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-sm font-semibold text-slate-700" placeholder="Auto-detected" />
         </div>
 
-        <!-- Attendance Status Options -->
+        <!-- Remark -->
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1.5">Remark</label>
           <div class="grid grid-cols-3 gap-1.5">
@@ -91,37 +120,53 @@
 
       <!-- Action Buttons & Notification -->
       <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
-        <p id="feedbackMsg" class="text-xs font-bold hidden"></p>
-        <button id="saveBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition text-sm flex items-center gap-2 ml-auto">
-          <i class="fa-solid fa-floppy-disk"></i> Save Record
-        </button>
+        <div id="feedbackMsg" class="text-xs font-bold hidden"></div>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="cancelEditBtn" type="button" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-2.5 rounded-xl transition text-sm">
+            Cancel
+          </button>
+          <button id="saveBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition text-sm flex items-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> <span>Save Record</span>
+          </button>
+        </div>
       </div>
     </div>
 
-    <!-- Attendance Table & File Download -->
+    <!-- Attendance Table & Excel Export -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-      <div class="p-4 border-b border-slate-200 flex justify-between items-center">
-        <h3 class="text-sm font-bold text-slate-700">Today's Recorded Logs</h3>
-        <button id="exportExcelBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center gap-1.5">
-          <i class="fa-solid fa-file-excel"></i> Export to Excel (.xlsx)
-        </button>
+      <div class="p-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3 bg-slate-50/50">
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">
+            Recorded Logs for <span id="tableDateTitle" class="text-indigo-600">--</span>
+          </h3>
+          <p class="text-xs text-slate-500">Sorted by Date and Student Number automatically.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="exportExcelBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-file-excel"></i> Export Selected Date
+          </button>
+          <button id="exportAllExcelBtn" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-database"></i> Export All (Sorted)
+          </button>
+        </div>
       </div>
 
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs sm:text-sm">
           <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 uppercase font-semibold text-[11px]">
             <tr>
+              <th class="p-3.5">Student Number</th>
               <th class="p-3.5">Date</th>
-              <th class="p-3.5">Day</th>
               <th class="p-3.5">Student Name</th>
               <th class="p-3.5">Course</th>
               <th class="p-3.5">Batch Time</th>
-              <th class="p-3.5">Attendance</th>
+              <th class="p-3.5 text-center">Status</th>
+              <th class="p-3.5 text-center">Action</th>
             </tr>
           </thead>
           <tbody id="logsTableBody" class="divide-y divide-slate-100">
             <tr>
-              <td colspan="6" class="p-6 text-center text-slate-400">Loading today's records...</td>
+              <td colspan="7" class="p-6 text-center text-slate-400">Loading records...</td>
             </tr>
           </tbody>
         </table>
@@ -131,173 +176,394 @@
   </div>
 
   <script>
-   // Correct Project Reference (dehf) & Verified anon key
-   const SUPABASE_URL = "https://rpmxhupvuldehfnoyxro.supabase.co";
-   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJwbXhodXB2dWxkZWhmbm95eHJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDg3MzksImV4cCI6MjExMTY4NDczOX0.-w8qWVBxzek6d9VOnnr3QNszW0WveYgIRoZkCPtFm2c";
+    const SUPABASE_URL = "https://rpmxhupvuldehfnoyxro.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJwbXhodXB2dWxkZWhmbm95eHJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDg3MzksImV4cCI6MjExMTY4NDczOX0.-w8qWVBxzek6d9VOnnr3QNszW0WveYgIRoZkCPtFm2c";
+    const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    // 2. 15 Student Master Roster
+    // 15 Students with permanent, fixed Unique IDs (101 - 115)
     const studentList = [
-      { name: "Shruti", course: "Ad Python", time: "9:30 to 10:30" },
-      { name: "Siddhi", course: "Power Bi", time: "9:30 to 10:30" },
-      { name: "Purva", course: "Power Bi", time: "9:30 to 10:30" },
-      { name: "Raeesa", course: "Ad Python", time: "11 to 12" },
-      { name: "Gaurave Gardad", course: "python", time: "10:00 to 12:00" },
-      { name: "Puja", course: "Ad Python", time: "11:30 to 12:30" },
-      { name: "Dhanshri (Excel)", course: "Ad Excel", time: "10 to 11" },
-      { name: "Dhanshri (Python)", course: "Ad Python", time: "11:30 to 12:30" },
-      { name: "Shruti (Batch 2)", course: "Ad Python", time: "11:30 to 12:30" },
-      { name: "Sukhada Mam", course: "Ad Python", time: "11:30 to 12:35" },
-      { name: "Aishwarya", course: "Power Bi", time: "12 to 1" },
-      { name: "Shukrali", course: "Ad Excel", time: "11:30 to 12:38" },
-      { name: "Indrajit", course: "Power Bi", time: "12:30 to 2:30" },
-      { name: "Samruddhi", course: "Power Bi", time: "1 to 2:30" },
-      { name: "Devraj", course: "Power Bi", time: "1 to 2:30" }
+      { id: 101, name: "Shruti", course: "Ad Python", time: "9:30 to 10:30" },
+      { id: 102, name: "Siddhi", course: "Power Bi", time: "9:30 to 10:30" },
+      { id: 103, name: "Purva", course: "Power Bi", time: "9:30 to 10:30" },
+      { id: 104, name: "Raeesa", course: "Ad Python", time: "11 to 12" },
+      { id: 105, name: "Gaurav Gardade", course: "python", time: "10:00 to 12:00" },
+      { id: 106, name: "Puja", course: "Ad Python", time: "11:30 to 12:30" },
+      { id: 107, name: "Dhanshri (Excel)", course: "Ad Excel", time: "10 to 11" },
+      { id: 108, name: "Dhanshri (Python)", course: "Ad Python", time: "11:30 to 12:30" },
+      { id: 109, name: "Shruti (Batch 2)", course: "Ad Python", time: "11:30 to 12:30" },
+      { id: 110, name: "Sukhada Mam", course: "Ad Python", time: "11:30 to 12:35" },
+      { id: 111, name: "Aishwarya", course: "Power Bi", time: "12 to 1" },
+      { id: 112, name: "Shukrali", course: "Ad Excel", time: "11:30 to 12:38" },
+      { id: 113, name: "Indrajit", course: "Power Bi", time: "12:30 to 2:30" },
+      { id: 114, name: "Samruddhi", course: "Power Bi", time: "1 to 2:30" },
+      { id: 115, name: "Devraj", course: "Power Bi", time: "1 to 2:30" }
     ];
 
     let currentLogs = [];
-
-    // 3. Auto-Detect Current Date and Day (DD-MM-YYYY format)
-    const now = new Date();
+    let editingRecordId = null;
+    let lastDeletedRecord = null;
     const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const dd = String(now.getDate()).padStart(2, '0');
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const yyyy = now.getFullYear();
-    const formattedDate = `${dd}-${mm}-${yyyy}`;
 
-    document.getElementById("attDate").value = formattedDate;
-    document.getElementById("attDay").textContent = days[now.getDay()];
+    // Date Utilities
+    function getSelectedDateInfo() {
+      let pickerVal = document.getElementById("calendarPicker").value;
+      if (!pickerVal) {
+        const d = new Date();
+        pickerVal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        document.getElementById("calendarPicker").value = pickerVal;
+      }
+      const [yyyy, mm, dd] = pickerVal.split('-');
+      const ddmmyyyy = `${dd}-${mm}-${yyyy}`;
+      const dateObj = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
+      const dayName = days[dateObj.getDay()];
+      return { pickerVal, dayName, ddmmyyyy, yyyy, mm, dd };
+    }
 
-    // 4. Fill Student Dropdown
+    // Set Default Date to Today
+    const today = new Date();
+    const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const calendarPicker = document.getElementById("calendarPicker");
+    calendarPicker.value = todayISO;
+
+    // Populate Dropdown with Unique ID
     const select = document.getElementById("studentSelect");
-    studentList.forEach((s, idx) => {
+    studentList.forEach(s => {
       const opt = document.createElement("option");
-      opt.value = idx;
-      opt.textContent = `${s.name} (${s.course} - ${s.time})`;
+      opt.value = s.id;
+      opt.textContent = `${s.id} - ${s.name} (${s.course} - ${s.time})`;
       select.appendChild(opt);
     });
 
     select.addEventListener("change", (e) => {
-      const s = studentList[e.target.value];
+      const studentId = Number(e.target.value);
+      const s = studentList.find(st => st.id === studentId);
       if (s) {
+        document.getElementById("idField").value = s.id;
         document.getElementById("courseField").value = s.course;
         document.getElementById("timeField").value = s.time;
       } else {
+        document.getElementById("idField").value = "";
         document.getElementById("courseField").value = "";
         document.getElementById("timeField").value = "";
       }
     });
 
-    // 5. Load Today's Records from Supabase
+    // Sort function: Chronological date (oldest first) then student_id
+    function sortRecords(records) {
+      return records.sort((a, b) => {
+        // Parse DD-MM-YYYY to comparable YYYYMMDD
+        const [d1, m1, y1] = (a.attendance_date || '').split('-');
+        const [d2, m2, y2] = (b.attendance_date || '').split('-');
+        const dateKeyA = `${y1}${m1}${d1}`;
+        const dateKeyB = `${y2}${m2}${d2}`;
+
+        if (dateKeyA !== dateKeyB) {
+          return dateKeyA.localeCompare(dateKeyB);
+        }
+        // If same date, sort by student_id
+        return (a.student_id || 0) - (b.student_id || 0);
+      });
+    }
+
+    // Fetch Logs for the Selected Calendar Date
     async function fetchLogs() {
+      const info = getSelectedDateInfo();
+      document.getElementById("attDay").textContent = info.dayName;
+      document.getElementById("tableDateTitle").textContent = `${info.ddmmyyyy} (${info.dayName})`;
+
+      const tbody = document.getElementById("logsTableBody");
+      tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading records...</td></tr>`;
+
       try {
         const { data, error } = await client
           .from('daily_attendance')
           .select('*')
-          .eq('attendance_date', formattedDate)
-          .order('id', { ascending: true });
+          .eq('attendance_date', info.ddmmyyyy);
 
-        if (!error && data) {
-          currentLogs = data;
-          renderTable();
-        }
+        if (error) throw error;
+        currentLogs = sortRecords(data || []);
+        renderTable();
       } catch (err) {
-        console.warn(err);
+        console.error("Fetch error:", err);
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-rose-500 font-semibold">Error: ${escapeHtml(err.message)}</td></tr>`;
       }
     }
 
+    calendarPicker.addEventListener("change", () => {
+      if (editingRecordId) cancelEditMode();
+      fetchLogs();
+    });
+
+    // Render Table
     function renderTable() {
       const tbody = document.getElementById("logsTableBody");
       tbody.innerHTML = "";
 
       if (currentLogs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">No records saved yet for today.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No records found for this date.</td></tr>`;
         return;
       }
 
       currentLogs.forEach(r => {
         let badgeColor = "bg-slate-100 text-slate-600";
-        if (r.attendance_status === 'P') badgeColor = "bg-emerald-100 text-emerald-800 border border-emerald-200";
-        if (r.attendance_status === 'A') badgeColor = "bg-rose-100 text-rose-800 border border-rose-200";
-        if (r.attendance_status === 'L') badgeColor = "bg-amber-100 text-amber-800 border border-amber-200";
+        if (r.attendance_status === 'P') badgeColor = "bg-emerald-100 text-emerald-800 border border-emerald-300";
+        if (r.attendance_status === 'A') badgeColor = "bg-rose-100 text-rose-800 border border-rose-300";
+        if (r.attendance_status === 'L') badgeColor = "bg-amber-100 text-amber-800 border border-amber-300";
 
         const tr = document.createElement("tr");
-        tr.className = "hover:bg-slate-50 transition";
+        tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
         tr.innerHTML = `
-          <td class="p-3.5 font-medium text-slate-600">${r.attendance_date}</td>
-          <td class="p-3.5 text-slate-600">${r.day_name}</td>
-          <td class="p-3.5 font-semibold text-slate-800">${r.student_name}</td>
-          <td class="p-3.5 text-slate-600">${r.course_name}</td>
-          <td class="p-3.5 text-slate-500">${r.batch_time}</td>
-          <td class="p-3.5"><span class="px-2.5 py-1 rounded-md text-xs font-bold ${badgeColor}">${r.attendance_status}</span></td>
+          <td class="p-3.5 font-bold text-indigo-600">${escapeHtml(r.student_id || '--')}</td>
+          <td class="p-3.5 font-medium text-slate-600">${escapeHtml(r.attendance_date)}</td>
+          <td class="p-3.5 font-semibold text-slate-800">${escapeHtml(r.student_name)}</td>
+          <td class="p-3.5 text-slate-600">${escapeHtml(r.course_name)}</td>
+          <td class="p-3.5 text-slate-500">${escapeHtml(r.batch_time)}</td>
+          <td class="p-3.5 text-center">
+            <span class="px-2.5 py-1 rounded-md text-xs font-bold ${badgeColor}">${escapeHtml(r.attendance_status)}</span>
+          </td>
+          <td class="p-3.5 text-center">
+            <div class="flex items-center justify-center gap-2">
+              <button 
+                type="button"
+                data-action="edit"
+                class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
+                <i class="fa-solid fa-pen-to-square"></i> Edit
+              </button>
+              <button 
+                type="button"
+                data-action="delete"
+                class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
+                <i class="fa-solid fa-trash-can"></i> Delete
+              </button>
+            </div>
+          </td>
         `;
+        tr.querySelector('[data-action="edit"]').addEventListener("click", () => {
+          initiateEdit(r.id, r.student_id, r.student_name, r.course_name, r.batch_time, r.attendance_status);
+        });
+        tr.querySelector('[data-action="delete"]').addEventListener("click", () => {
+          deleteRecord(r.id);
+        });
         tbody.appendChild(tr);
       });
     }
 
-    // 6. Save Record (Upsert into Supabase)
-    document.getElementById("saveBtn").addEventListener("click", async () => {
-      const idx = select.value;
-      if (idx === "") return alert("Please select a student first.");
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
 
-      const s = studentList[idx];
+    // Edit Functionality
+    window.initiateEdit = function(id, studentId, studentName, course, batchTime, status) {
+      editingRecordId = id;
+
+      // Select student by ID if available, else by name
+      const matched = studentList.find(s => s.id === studentId || s.name === studentName);
+      if (matched) {
+        select.value = matched.id;
+        document.getElementById("idField").value = matched.id;
+        document.getElementById("courseField").value = matched.course;
+        document.getElementById("timeField").value = matched.time;
+      }
+
+      const radio = document.querySelector(`input[name="attStatus"][value="${status}"]`);
+      if (radio) radio.checked = true;
+
+      document.getElementById("formTitle").innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-600"></i> Update Attendance Entry`;
+      document.getElementById("modeBadge").classList.remove("hidden");
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+
+      const saveBtn = document.getElementById("saveBtn");
+      saveBtn.className = "bg-amber-600 hover:bg-amber-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition text-sm flex items-center gap-2";
+      saveBtn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> <span>Update Record</span>`;
+
+      document.getElementById("formContainer").scrollIntoView({ behavior: "smooth" });
+    };
+
+    function cancelEditMode() {
+      editingRecordId = null;
+      select.value = "";
+      document.getElementById("idField").value = "";
+      document.getElementById("courseField").value = "";
+      document.getElementById("timeField").value = "";
+      document.querySelector('input[name="attStatus"][value="P"]').checked = true;
+
+      document.getElementById("formTitle").innerHTML = `<i class="fa-solid fa-user-check text-indigo-600"></i> Record Student Attendance`;
+      document.getElementById("modeBadge").classList.add("hidden");
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+
+      const saveBtn = document.getElementById("saveBtn");
+      saveBtn.className = "bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition text-sm flex items-center gap-2";
+      saveBtn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> <span>Save Record</span>`;
+    }
+
+    document.getElementById("cancelEditBtn").addEventListener("click", cancelEditMode);
+
+    // Save or Update Attendance Record
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const studentId = Number(select.value);
+      if (!studentId) return alert("Please select a student first.");
+
+      const s = studentList.find(st => st.id === studentId);
+      if (!s) return alert("The selected student is not in the roster. Please select a valid student.");
+      const info = getSelectedDateInfo();
       const status = document.querySelector('input[name="attStatus"]:checked').value;
+
       const payload = {
-        attendance_date: formattedDate,
-        day_name: days[now.getDay()],
+        student_id: s.id,
         student_name: s.name,
         course_name: s.course,
         batch_time: s.time,
+        attendance_date: info.ddmmyyyy,
+        day_name: info.dayName,
         attendance_status: status
       };
 
       const btn = document.getElementById("saveBtn");
-      const msg = document.getElementById("feedbackMsg");
       btn.disabled = true;
-      btn.textContent = "Saving...";
 
       try {
-        const { error } = await client
-          .from('daily_attendance')
-          .upsert(payload, { onConflict: 'student_name,attendance_date' });
+        if (editingRecordId) {
+          const { error } = await client
+            .from('daily_attendance')
+            .update(payload)
+            .eq('id', editingRecordId);
 
-        if (error) throw error;
+          if (error) throw error;
+          showFeedback(`Updated ${s.name} (${s.id}) successfully.`, "text-amber-600");
+          cancelEditMode();
+        } else {
+          const { error } = await client
+            .from('daily_attendance')
+            .upsert(payload, { onConflict: "student_id,attendance_date" });
 
-        msg.textContent = `✓ Successfully recorded ${s.name} as ${status}!`;
-        msg.className = "text-xs font-bold text-emerald-600 block";
-        setTimeout(() => msg.className = "hidden", 3500);
+          if (error) throw error;
+          showFeedback(`Saved ${s.name} (${s.id}) as ${status}.`, "text-emerald-600");
+        }
 
-        fetchLogs();
+        await fetchLogs();
       } catch (err) {
-        msg.textContent = "Failed to sync to database: " + err.message;
-        msg.className = "text-xs font-bold text-rose-600 block";
+        console.error("Save error:", err);
+        showFeedback("Database error: " + err.message, "text-rose-600");
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Save Record`;
       }
     });
 
-    // 7. Local Excel Export Matching Workbook Columns
-    document.getElementById("exportExcelBtn").addEventListener("click", () => {
-      if (currentLogs.length === 0) return alert("No records to export yet.");
+    // Delete and restore attendance records
+    window.deleteRecord = async function(id) {
+      const record = currentLogs.find(item => item.id === id);
+      if (!record || !confirm(`Delete attendance for ${record.student_name}?`)) return;
 
-      const exportRows = currentLogs.map(r => ({
-        "Date": r.attendance_date,
-        "Day": r.day_name,
-        "Student Name": r.student_name,
-        "Course": r.course_name,
-        "Batch time": r.batch_time,
-        "Attendance": r.attendance_status
+      try {
+        const { error } = await client
+          .from("daily_attendance")
+          .delete()
+          .eq("id", id);
+
+        if (error) throw error;
+        lastDeletedRecord = record;
+        await fetchLogs();
+        showFeedback("Record deleted.", "text-rose-600", true);
+      } catch (err) {
+        console.error("Delete error:", err);
+        showFeedback("Could not delete record: " + err.message, "text-rose-600");
+      }
+    };
+
+    async function undoDelete() {
+      if (!lastDeletedRecord) return;
+
+      const { id, ...recordToRestore } = lastDeletedRecord;
+      try {
+        const { error } = await client
+          .from("daily_attendance")
+          .insert(recordToRestore);
+
+        if (error) throw error;
+        lastDeletedRecord = null;
+        await fetchLogs();
+        showFeedback("Record restored.", "text-emerald-600");
+      } catch (err) {
+        console.error("Restore error:", err);
+        showFeedback("Could not restore record: " + err.message, "text-rose-600");
+      }
+    }
+
+    function showFeedback(message, colorClass, withUndo = false) {
+      const feedback = document.getElementById("feedbackMsg");
+      feedback.replaceChildren(document.createTextNode(message));
+      feedback.className = `text-xs font-bold ${colorClass}`;
+      feedback.classList.remove("hidden");
+
+      if (withUndo) {
+        const undoButton = document.createElement("button");
+        undoButton.type = "button";
+        undoButton.className = "ml-2 underline";
+        undoButton.textContent = "Undo";
+        undoButton.addEventListener("click", undoDelete, { once: true });
+        feedback.append(" ");
+        feedback.appendChild(undoButton);
+      }
+
+      window.clearTimeout(showFeedback.timeoutId);
+      showFeedback.timeoutId = window.setTimeout(() => {
+        feedback.classList.add("hidden");
+      }, withUndo ? 8000 : 5000);
+    }
+
+    function exportRows(rows, fileName) {
+      if (!window.XLSX) {
+        showFeedback("Excel export library could not be loaded. Check your internet connection.", "text-rose-600");
+        return;
+      }
+      if (!rows.length) {
+        showFeedback("There are no records to export.", "text-rose-600");
+        return;
+      }
+
+      const data = rows.map(record => ({
+        "Student Number": record.student_id ?? "",
+        Date: record.attendance_date ?? "",
+        "Student Name": record.student_name ?? "",
+        Course: record.course_name ?? "",
+        "Batch Time": record.batch_time ?? "",
+        Status: record.attendance_status ?? "",
+        Day: record.day_name ?? ""
       }));
+      const worksheet = XLSX.utils.json_to_sheet(data);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Attendance");
+      XLSX.writeFile(workbook, fileName);
+    }
 
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.json_to_sheet(exportRows);
-      XLSX.utils.book_append_sheet(wb, ws, "Student_Attendance_Template");
-      XLSX.writeFile(wb, `Student_Attendance_${formattedDate}.xlsx`);
+    document.getElementById("exportExcelBtn").addEventListener("click", () => {
+      const info = getSelectedDateInfo();
+      exportRows(currentLogs, `Attendance_${info.ddmmyyyy.replace(/-/g, "")}.xlsx`);
     });
 
-    // Initialize logs on load
+    document.getElementById("exportAllExcelBtn").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const { data, error } = await client
+          .from("daily_attendance")
+          .select("*");
+
+        if (error) throw error;
+        exportRows(sortRecords(data || []), "All_Attendance_Records.xlsx");
+      } catch (err) {
+        console.error("Export error:", err);
+        showFeedback("Could not export records: " + err.message, "text-rose-600");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     fetchLogs();
   </script>
 </body>
