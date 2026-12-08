@@ -66,8 +66,9 @@
 
   <div class="page-shell max-w-4xl mx-auto space-y-6">
 
+    <!-- Brand Banner -->
     <div class="brand-banner bg-white px-5 py-4 rounded-2xl shadow-sm border border-slate-200" aria-label="Excel Computers">
-      <div class="text-2xl sm:text-3xl font-extrabold leading-none tracking-tight" aria-label="Excel Computers">
+      <div class="text-2xl sm:text-3xl font-extrabold leading-none tracking-tight">
         <span class="brand-excel">EXCEL</span>
         <span class="brand-computers ml-2">COMPUTERS</span>
       </div>
@@ -179,7 +180,7 @@
           <h3 class="text-sm font-bold text-slate-800">
             Recorded Logs for <span id="tableDateTitle" class="text-sky-700">--</span>
           </h3>
-          <p class="text-xs text-slate-500">Auto-synced with student roster & sorted by Student Number.</p>
+          <p class="text-xs text-slate-500">Sorted by Date and Student Number automatically.</p>
         </div>
         <div class="flex items-center gap-2">
           <button id="exportExcelBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
@@ -220,7 +221,7 @@
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJwbXhodXB2dWxkZWhmbm95eHJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDg3MzksImV4cCI6MjExMTY4NDczOX0.-w8qWVBxzek6d9VOnnr3QNszW0WveYgIRoZkCPtFm2c";
     const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Active 17-Student Master Roster with Permanent IDs
+    // 17 Active Students with permanent unique IDs (101 - 117)
     const studentList = [
       { id: 101, name: "Shruti Mohite", course: "Ad Python", time: "9:30 to 10:30" },
       { id: 102, name: "Siddhi", course: "Power Bi", time: "9:30 to 10:30" },
@@ -246,59 +247,362 @@
     let lastDeletedRecord = null;
     const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-    // Date Utilities
     function getSelectedDateInfo() {
-      let pickerVal = document.getElementById("calendarPicker").value;
+      const picker = document.getElementById("calendarPicker");
+      let pickerVal = picker ? picker.value : "";
       if (!pickerVal) {
         const d = new Date();
-        pickerVal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        document.getElementById("calendarPicker").value = pickerVal;
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const dt = String(d.getDate()).padStart(2, '0');
+        pickerVal = `${y}-${m}-${dt}`;
+        if (picker) picker.value = pickerVal;
       }
       const [yyyy, mm, dd] = pickerVal.split('-');
       const ddmmyyyy = `${dd}-${mm}-${yyyy}`;
       const dateObj = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
-      const dayName = days[dateObj.getDay()];
-      return { pickerVal, dayName, ddmmyyyy, yyyy, mm, dd };
+      const dayName = days[dateObj.getDay()] || "Wednesday";
+      return { pickerVal, dayName, ddmmyyyy };
     }
 
-    // Set Default Date to Today
-    const today = new Date();
-    const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const calendarPicker = document.getElementById("calendarPicker");
-    calendarPicker.value = todayISO;
+    function initStudentDropdown() {
+      const select = document.getElementById("studentSelect");
+      if (!select) return;
+      select.innerHTML = '<option value="">-- Choose Student --</option>';
+      studentList.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent = `${s.id} - ${s.name} (${s.course} - ${s.time})`;
+        select.appendChild(opt);
+      });
 
-    // Populate Dropdown
-    const select = document.getElementById("studentSelect");
-    studentList.forEach(s => {
-      const opt = document.createElement("option");
-      opt.value = s.id;
-      opt.textContent = `${s.id} - ${s.name} (${s.course} - ${s.time})`;
-      select.appendChild(opt);
-    });
+      select.addEventListener("change", (e) => {
+        const studentId = Number(e.target.value);
+        const s = studentList.find(st => st.id === studentId);
+        document.getElementById("idField").value = s ? s.id : "";
+        document.getElementById("courseField").value = s ? s.course : "";
+        document.getElementById("timeField").value = s ? s.time : "";
+      });
+    }
 
-    select.addEventListener("change", (e) => {
-      const studentId = Number(e.target.value);
-      const s = studentList.find(st => st.id === studentId);
-      if (s) {
-        document.getElementById("idField").value = s.id;
-        document.getElementById("courseField").value = s.course;
-        document.getElementById("timeField").value = s.time;
-      } else {
-        document.getElementById("idField").value = "";
-        document.getElementById("courseField").value = "";
-        document.getElementById("timeField").value = "";
-      }
-    });
-
-    // Sort function: Chronological date, then student_id
     function sortRecords(records) {
-      return records.sort((a, b) => {
+      return (records || []).sort((a, b) => {
         const [d1, m1, y1] = (a.attendance_date || '').split('-');
         const [d2, m2, y2] = (b.attendance_date || '').split('-');
-        const dateKeyA = `${y1}${m1}${d1}`;
-        const dateKeyB = `${y2}${m2}${d2}`;
+        const dateKeyA = `${y1 || ''}${m1 || ''}${d1 || ''}`;
+        const dateKeyB = `${y2 || ''}${m2 || ''}${d2 || ''}`;
+        if (dateKeyA !== dateKeyB) return dateKeyA.localeCompare(dateKeyB);
+        return (Number(a.student_id) || 0) - (Number(b.student_id) || 0);
+      });
+    }
 
-        if (dateKeyA !== dateKeyB) {
-          return dateKeyA.localeCompare(dateKeyB);
+    function renderTable() {
+      const tbody = document.getElementById("logsTableBody");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+
+      if (currentLogs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No records found for this date.</td></tr>`;
+        return;
+      }
+
+      currentLogs.forEach(r => {
+        let badgeColor = "bg-slate-100 text-slate-600";
+        if (r.attendance_status === 'P') badgeColor = "bg-emerald-100 text-emerald-800 border border-emerald-300";
+        if (r.attendance_status === 'A') badgeColor = "bg-rose-100 text-rose-800 border border-rose-300";
+        if (r.attendance_status === 'L') badgeColor = "bg-amber-100 text-amber-800 border border-amber-300";
+
+        const tr = document.createElement("tr");
+        tr.className = "attendance-row border-b border-slate-100";
+        tr.innerHTML = `
+          <td class="p-3.5 font-bold text-sky-700">${escapeHtml(r.student_id || '--')}</td>
+          <td class="p-3.5 font-medium text-slate-600">${escapeHtml(r.attendance_date)}</td>
+          <td class="p-3.5 font-semibold text-slate-800">${escapeHtml(r.student_name)}</td>
+          <td class="p-3.5 text-slate-600">${escapeHtml(r.course_name)}</td>
+          <td class="p-3.5 text-slate-500">${escapeHtml(r.batch_time)}</td>
+          <td class="p-3.5 text-center">
+            <span class="px-2.5 py-1 rounded-md text-xs font-bold ${badgeColor}">${escapeHtml(r.attendance_status)}</span>
+          </td>
+          <td class="p-3.5 text-center">
+            <div class="flex items-center justify-center gap-2">
+              <button type="button" class="btn-edit px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
+                <i class="fa-solid fa-pen-to-square"></i> Edit
+              </button>
+              <button type="button" class="btn-del px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
+                <i class="fa-solid fa-trash-can"></i> Delete
+              </button>
+            </div>
+          </td>
+        `;
+
+        tr.querySelector(".btn-edit").addEventListener("click", () => {
+          initiateEdit(r.id, r.student_id, r.student_name, r.course_name, r.batch_time, r.attendance_status);
+        });
+
+        tr.querySelector(".btn-del").addEventListener("click", () => {
+          deleteRecord(r.id);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? "").replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">").replace(/"/g, """).replace(/'/g, "'");
+    }
+
+    async function fetchLogs() {
+      const info = getSelectedDateInfo();
+      const dayEl = document.getElementById("attDay");
+      const titleEl = document.getElementById("tableDateTitle");
+      if (dayEl) dayEl.textContent = info.dayName;
+      if (titleEl) titleEl.textContent = `${info.ddmmyyyy} (${info.dayName})`;
+
+      const tbody = document.getElementById("logsTableBody");
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading records...</td></tr>`;
+      }
+
+      try {
+        const { data, error } = await client
+          .from('daily_attendance')
+          .select('*')
+          .eq('attendance_date', info.ddmmyyyy);
+
+        if (error) throw error;
+        currentLogs = sortRecords(data || []);
+        renderTable();
+      } catch (err) {
+        console.error("Fetch error:", err);
+        if (tbody) {
+          tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-rose-500 font-semibold">Error: ${escapeHtml(err.message)}</td></tr>`;
         }
-        return (Number(a.student_id) || 0) - (Number(b.
+      }
+    }
+
+    function initiateEdit(id, studentId, studentName, course, batchTime, status) {
+      editingRecordId = id;
+      const select = document.getElementById("studentSelect");
+      const matched = studentList.find(s => s.id === Number(studentId) || s.name === studentName);
+      if (matched && select) {
+        select.value = matched.id;
+        document.getElementById("idField").value = matched.id;
+        document.getElementById("courseField").value = matched.course;
+        document.getElementById("timeField").value = matched.time;
+      }
+
+      const radio = document.querySelector(`input[name="attStatus"][value="${status}"]`);
+      if (radio) radio.checked = true;
+
+      document.getElementById("formTitle").innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-600"></i> Update Attendance Entry`;
+      document.getElementById("modeBadge").classList.remove("hidden");
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+
+      const saveBtn = document.getElementById("saveBtn");
+      saveBtn.className = "bg-amber-600 hover:bg-amber-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition text-sm flex items-center gap-2";
+      saveBtn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> <span>Update Record</span>`;
+      document.getElementById("formContainer").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function cancelEditMode() {
+      editingRecordId = null;
+      const select = document.getElementById("studentSelect");
+      if (select) select.value = "";
+      document.getElementById("idField").value = "";
+      document.getElementById("courseField").value = "";
+      document.getElementById("timeField").value = "";
+      const radioP = document.querySelector('input[name="attStatus"][value="P"]');
+      if (radioP) radioP.checked = true;
+
+      document.getElementById("formTitle").innerHTML = `<i class="fa-solid fa-user-check text-sky-600"></i> Record Student Attendance`;
+      document.getElementById("modeBadge").classList.add("hidden");
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+
+      const saveBtn = document.getElementById("saveBtn");
+      saveBtn.className = "brand-primary-button text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm text-sm flex items-center gap-2";
+      saveBtn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> <span>Save Record</span>`;
+    }
+
+    async function deleteRecord(id) {
+      const record = currentLogs.find(item => item.id === id);
+      if (!record || !confirm(`Delete attendance for ${record.student_name}?`)) return;
+
+      try {
+        const { error } = await client.from("daily_attendance").delete().eq("id", id);
+        if (error) throw error;
+        lastDeletedRecord = record;
+        await fetchLogs();
+        showFeedback("Record deleted.", "text-rose-600", true);
+      } catch (err) {
+        showFeedback("Could not delete: " + err.message, "text-rose-600");
+      }
+    }
+
+    async function undoDelete() {
+      if (!lastDeletedRecord) return;
+      const { id, ...recordToRestore } = lastDeletedRecord;
+      try {
+        const { error } = await client.from("daily_attendance").insert([recordToRestore]);
+        if (error) throw error;
+        lastDeletedRecord = null;
+        await fetchLogs();
+        showFeedback("Record restored successfully.", "text-emerald-600");
+      } catch (err) {
+        showFeedback("Undo failed: " + err.message, "text-rose-600");
+      }
+    }
+
+    function showFeedback(message, colorClass, withUndo = false) {
+      const feedback = document.getElementById("feedbackMsg");
+      if (!feedback) return;
+      feedback.replaceChildren(document.createTextNode(message));
+      feedback.className = `text-xs font-bold ${colorClass}`;
+      feedback.classList.remove("hidden");
+
+      if (withUndo) {
+        const undoButton = document.createElement("button");
+        undoButton.type = "button";
+        undoButton.className = "ml-2 underline text-sky-700 hover:text-sky-900";
+        undoButton.textContent = "Undo";
+        undoButton.addEventListener("click", undoDelete, { once: true });
+        feedback.append(" ");
+        feedback.appendChild(undoButton);
+      }
+
+      window.clearTimeout(showFeedback.timeoutId);
+      showFeedback.timeoutId = window.setTimeout(() => {
+        feedback.classList.add("hidden");
+      }, withUndo ? 8000 : 4000);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      // 1. Initialize Calendar
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const picker = document.getElementById("calendarPicker");
+      if (picker) {
+        picker.value = `${yyyy}-${mm}-${dd}`;
+        picker.addEventListener("change", () => {
+          if (editingRecordId) cancelEditMode();
+          fetchLogs();
+        });
+      }
+
+      // 2. Populate Dropdown
+      initStudentDropdown();
+
+      // 3. Attach Cancel Button
+      const cancelBtn = document.getElementById("cancelEditBtn");
+      if (cancelBtn) cancelBtn.addEventListener("click", cancelEditMode);
+
+      // 4. Attach Save / Update Button
+      const saveBtn = document.getElementById("saveBtn");
+      if (saveBtn) {
+        saveBtn.addEventListener("click", async () => {
+          const select = document.getElementById("studentSelect");
+          const studentId = Number(select ? select.value : 0);
+          if (!studentId) return alert("Please select a student first.");
+
+          const s = studentList.find(st => st.id === studentId);
+          if (!s) return alert("Student not found.");
+          const info = getSelectedDateInfo();
+          const statusRadio = document.querySelector('input[name="attStatus"]:checked');
+          const status = statusRadio ? statusRadio.value : 'P';
+
+          const payload = {
+            student_id: s.id,
+            student_name: s.name,
+            course_name: s.course,
+            batch_time: s.time,
+            attendance_date: info.ddmmyyyy,
+            day_name: info.dayName,
+            attendance_status: status
+          };
+
+          saveBtn.disabled = true;
+          try {
+            if (editingRecordId) {
+              const { error } = await client.from('daily_attendance').update(payload).eq('id', editingRecordId);
+              if (error) throw error;
+              showFeedback(`Updated ${s.name} (${s.id}) successfully.`, "text-amber-600");
+              cancelEditMode();
+            } else {
+              const { data: existing } = await client
+                .from('daily_attendance')
+                .select('id')
+                .eq('attendance_date', info.ddmmyyyy)
+                .eq('student_id', s.id)
+                .maybeSingle();
+
+              if (existing && existing.id) {
+                const { error } = await client.from('daily_attendance').update(payload).eq('id', existing.id);
+                if (error) throw error;
+              } else {
+                const { error } = await client.from('daily_attendance').insert([payload]);
+                if (error) throw error;
+              }
+              showFeedback(`Saved ${s.name} (${s.id}) as ${status}.`, "text-emerald-600");
+            }
+            await fetchLogs();
+          } catch (err) {
+            console.error("Save error:", err);
+            showFeedback("Database error: " + err.message, "text-rose-600");
+          } finally {
+            saveBtn.disabled = false;
+          }
+        });
+      }
+
+      // 5. Excel Exports
+      const exportBtn = document.getElementById("exportExcelBtn");
+      if (exportBtn) {
+        exportBtn.addEventListener("click", () => {
+          if (!window.XLSX) return alert("Excel library not loaded.");
+          if (!currentLogs.length) return alert("No records for this date.");
+          const info = getSelectedDateInfo();
+          exportToXlsx(currentLogs, `Student_Attendance_${info.ddmmyyyy}.xlsx`);
+        });
+      }
+
+      const exportAllBtn = document.getElementById("exportAllExcelBtn");
+      if (exportAllBtn) {
+        exportAllBtn.addEventListener("click", async () => {
+          if (!window.XLSX) return alert("Excel library not loaded.");
+          exportAllBtn.disabled = true;
+          try {
+            const { data, error } = await client.from("daily_attendance").select("*");
+            if (error) throw error;
+            exportToXlsx(sortRecords(data || []), "Student_Attendance_ALL_MASTER.xlsx");
+          } catch (err) {
+            alert("Export error: " + err.message);
+          } finally {
+            exportAllBtn.disabled = false;
+          }
+        });
+      }
+
+      function exportToXlsx(rows, fileName) {
+        const data = rows.map(r => ({
+          "id": r.id ?? "",
+          "student_id": r.student_id ?? "",
+          "attendance_date": r.attendance_date ?? "",
+          "day_name": r.day_name ?? "",
+          "student_name": r.student_name ?? "",
+          "course_name": r.course_name ?? "",
+          "batch_time": r.batch_time ?? "",
+          "attendance_status": r.attendance_status ?? ""
+        }));
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "DailyData");
+        XLSX.writeFile(wb, fileName);
+      }
+
+      // 6. Run initial fetch
+      fetchLogs();
+    });
+  </script>
+</body>
+</html>
