@@ -179,7 +179,7 @@
           <h3 class="text-sm font-bold text-slate-800">
             Recorded Logs for <span id="tableDateTitle" class="text-sky-700">--</span>
           </h3>
-          <p class="text-xs text-slate-500">Sorted by Date and Student Number automatically.</p>
+          <p class="text-xs text-slate-500">Auto-synced with student roster & sorted by Student Number.</p>
         </div>
         <div class="flex items-center gap-2">
           <button id="exportExcelBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
@@ -220,7 +220,7 @@
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJwbXhodXB2dWxkZWhmbm95eHJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDg3MzksImV4cCI6MjExMTY4NDczOX0.-w8qWVBxzek6d9VOnnr3QNszW0WveYgIRoZkCPtFm2c";
     const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // 15 Students with permanent, fixed Unique IDs (101 - 115)
+    // Active 17-Student Master Roster with Permanent IDs
     const studentList = [
       { id: 101, name: "Shruti Mohite", course: "Ad Python", time: "9:30 to 10:30" },
       { id: 102, name: "Siddhi", course: "Power Bi", time: "9:30 to 10:30" },
@@ -267,7 +267,7 @@
     const calendarPicker = document.getElementById("calendarPicker");
     calendarPicker.value = todayISO;
 
-    // Populate Dropdown with Unique ID
+    // Populate Dropdown
     const select = document.getElementById("studentSelect");
     studentList.forEach(s => {
       const opt = document.createElement("option");
@@ -290,10 +290,9 @@
       }
     });
 
-    // Sort function: Chronological date (oldest first) then student_id
+    // Sort function: Chronological date, then student_id
     function sortRecords(records) {
       return records.sort((a, b) => {
-        // Parse DD-MM-YYYY to comparable YYYYMMDD
         const [d1, m1, y1] = (a.attendance_date || '').split('-');
         const [d2, m2, y2] = (b.attendance_date || '').split('-');
         const dateKeyA = `${y1}${m1}${d1}`;
@@ -302,311 +301,4 @@
         if (dateKeyA !== dateKeyB) {
           return dateKeyA.localeCompare(dateKeyB);
         }
-        // If same date, sort by student_id
-        return (a.student_id || 0) - (b.student_id || 0);
-      });
-    }
-
-    // Fetch Logs for the Selected Calendar Date
-    async function fetchLogs() {
-      const info = getSelectedDateInfo();
-      document.getElementById("attDay").textContent = info.dayName;
-      document.getElementById("tableDateTitle").textContent = `${info.ddmmyyyy} (${info.dayName})`;
-
-      const tbody = document.getElementById("logsTableBody");
-      tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading records...</td></tr>`;
-
-      try {
-        const { data, error } = await client
-          .from('daily_attendance')
-          .select('*')
-          .eq('attendance_date', info.ddmmyyyy);
-
-        if (error) throw error;
-        currentLogs = sortRecords(data || []);
-        renderTable();
-      } catch (err) {
-        console.error("Fetch error:", err);
-        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-rose-500 font-semibold">Error: ${escapeHtml(err.message)}</td></tr>`;
-      }
-    }
-
-    calendarPicker.addEventListener("change", () => {
-      if (editingRecordId) cancelEditMode();
-      fetchLogs();
-    });
-
-    // Render Table
-    function renderTable() {
-      const tbody = document.getElementById("logsTableBody");
-      tbody.innerHTML = "";
-
-      if (currentLogs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No records found for this date.</td></tr>`;
-        return;
-      }
-
-      currentLogs.forEach(r => {
-        let badgeColor = "bg-slate-100 text-slate-600";
-        if (r.attendance_status === 'P') badgeColor = "bg-emerald-100 text-emerald-800 border border-emerald-300";
-        if (r.attendance_status === 'A') badgeColor = "bg-rose-100 text-rose-800 border border-rose-300";
-        if (r.attendance_status === 'L') badgeColor = "bg-amber-100 text-amber-800 border border-amber-300";
-
-        const tr = document.createElement("tr");
-        tr.className = "attendance-row border-b border-slate-100";
-        tr.innerHTML = `
-          <td class="p-3.5 font-bold text-sky-700">${escapeHtml(r.student_id || '--')}</td>
-          <td class="p-3.5 font-medium text-slate-600">${escapeHtml(r.attendance_date)}</td>
-          <td class="p-3.5 font-semibold text-slate-800">${escapeHtml(r.student_name)}</td>
-          <td class="p-3.5 text-slate-600">${escapeHtml(r.course_name)}</td>
-          <td class="p-3.5 text-slate-500">${escapeHtml(r.batch_time)}</td>
-          <td class="p-3.5 text-center">
-            <span class="px-2.5 py-1 rounded-md text-xs font-bold ${badgeColor}">${escapeHtml(r.attendance_status)}</span>
-          </td>
-          <td class="p-3.5 text-center">
-            <div class="flex items-center justify-center gap-2">
-              <button 
-                type="button"
-                data-action="edit"
-                class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
-                <i class="fa-solid fa-pen-to-square"></i> Edit
-              </button>
-              <button 
-                type="button"
-                data-action="delete"
-                class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
-                <i class="fa-solid fa-trash-can"></i> Delete
-              </button>
-            </div>
-          </td>
-        `;
-        tr.querySelector('[data-action="edit"]').addEventListener("click", () => {
-          initiateEdit(r.id, r.student_id, r.student_name, r.course_name, r.batch_time, r.attendance_status);
-        });
-        tr.querySelector('[data-action="delete"]').addEventListener("click", () => {
-          deleteRecord(r.id);
-        });
-        tbody.appendChild(tr);
-      });
-    }
-
-    function escapeHtml(value) {
-      return String(value ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-    }
-
-    // Edit Functionality
-    window.initiateEdit = function(id, studentId, studentName, course, batchTime, status) {
-      editingRecordId = id;
-
-      // Select student by ID if available, else by name
-      const matched = studentList.find(s => s.id === studentId || s.name === studentName);
-      if (matched) {
-        select.value = matched.id;
-        document.getElementById("idField").value = matched.id;
-        document.getElementById("courseField").value = matched.course;
-        document.getElementById("timeField").value = matched.time;
-      }
-
-      const radio = document.querySelector(`input[name="attStatus"][value="${status}"]`);
-      if (radio) radio.checked = true;
-
-      document.getElementById("formTitle").innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-600"></i> Update Attendance Entry`;
-      document.getElementById("modeBadge").classList.remove("hidden");
-      document.getElementById("cancelEditBtn").classList.remove("hidden");
-
-      const saveBtn = document.getElementById("saveBtn");
-      saveBtn.className = "bg-amber-600 hover:bg-amber-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition text-sm flex items-center gap-2";
-      saveBtn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> <span>Update Record</span>`;
-
-      document.getElementById("formContainer").scrollIntoView({ behavior: "smooth" });
-    };
-
-    function cancelEditMode() {
-      editingRecordId = null;
-      select.value = "";
-      document.getElementById("idField").value = "";
-      document.getElementById("courseField").value = "";
-      document.getElementById("timeField").value = "";
-      document.querySelector('input[name="attStatus"][value="P"]').checked = true;
-
-      document.getElementById("formTitle").innerHTML = `<i class="fa-solid fa-user-check text-sky-600"></i> Record Student Attendance`;
-      document.getElementById("modeBadge").classList.add("hidden");
-      document.getElementById("cancelEditBtn").classList.add("hidden");
-
-      const saveBtn = document.getElementById("saveBtn");
-      saveBtn.className = "brand-primary-button text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm text-sm flex items-center gap-2";
-      saveBtn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> <span>Save Record</span>`;
-    }
-
-    document.getElementById("cancelEditBtn").addEventListener("click", cancelEditMode);
-
-    // Save or Update Attendance Record
-    document.getElementById("saveBtn").addEventListener("click", async () => {
-      const studentId = Number(select.value);
-      if (!studentId) return alert("Please select a student first.");
-
-      const s = studentList.find(st => st.id === studentId);
-      if (!s) return alert("The selected student is not in the roster. Please select a valid student.");
-      const info = getSelectedDateInfo();
-      const status = document.querySelector('input[name="attStatus"]:checked').value;
-
-      const payload = {
-        student_id: s.id,
-        student_name: s.name,
-        course_name: s.course,
-        batch_time: s.time,
-        attendance_date: info.ddmmyyyy,
-        day_name: info.dayName,
-        attendance_status: status
-      };
-
-      const btn = document.getElementById("saveBtn");
-      btn.disabled = true;
-
-      try {
-        if (editingRecordId) {
-          const { error } = await client
-            .from('daily_attendance')
-            .update(payload)
-            .eq('id', editingRecordId);
-
-          if (error) throw error;
-          showFeedback(`Updated ${s.name} (${s.id}) successfully.`, "text-amber-600");
-          cancelEditMode();
-        } else {
-          const { error } = await client
-            .from('daily_attendance')
-            .upsert(payload, { onConflict: "student_id,attendance_date" });
-
-          if (error) throw error;
-          showFeedback(`Saved ${s.name} (${s.id}) as ${status}.`, "text-emerald-600");
-        }
-
-        await fetchLogs();
-      } catch (err) {
-        console.error("Save error:", err);
-        showFeedback("Database error: " + err.message, "text-rose-600");
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    // Delete and restore attendance records
-    window.deleteRecord = async function(id) {
-      const record = currentLogs.find(item => item.id === id);
-      if (!record || !confirm(`Delete attendance for ${record.student_name}?`)) return;
-
-      try {
-        const { error } = await client
-          .from("daily_attendance")
-          .delete()
-          .eq("id", id);
-
-        if (error) throw error;
-        lastDeletedRecord = record;
-        await fetchLogs();
-        showFeedback("Record deleted.", "text-rose-600", true);
-      } catch (err) {
-        console.error("Delete error:", err);
-        showFeedback("Could not delete record: " + err.message, "text-rose-600");
-      }
-    };
-
-    async function undoDelete() {
-      if (!lastDeletedRecord) return;
-
-      const { id, ...recordToRestore } = lastDeletedRecord;
-      try {
-        const { error } = await client
-          .from("daily_attendance")
-          .insert(recordToRestore);
-
-        if (error) throw error;
-        lastDeletedRecord = null;
-        await fetchLogs();
-        showFeedback("Record restored.", "text-emerald-600");
-      } catch (err) {
-        console.error("Restore error:", err);
-        showFeedback("Could not restore record: " + err.message, "text-rose-600");
-      }
-    }
-
-    function showFeedback(message, colorClass, withUndo = false) {
-      const feedback = document.getElementById("feedbackMsg");
-      feedback.replaceChildren(document.createTextNode(message));
-      feedback.className = `text-xs font-bold ${colorClass}`;
-      feedback.classList.remove("hidden");
-
-      if (withUndo) {
-        const undoButton = document.createElement("button");
-        undoButton.type = "button";
-        undoButton.className = "ml-2 underline";
-        undoButton.textContent = "Undo";
-        undoButton.addEventListener("click", undoDelete, { once: true });
-        feedback.append(" ");
-        feedback.appendChild(undoButton);
-      }
-
-      window.clearTimeout(showFeedback.timeoutId);
-      showFeedback.timeoutId = window.setTimeout(() => {
-        feedback.classList.add("hidden");
-      }, withUndo ? 8000 : 5000);
-    }
-
-    function exportRows(rows, fileName) {
-      if (!window.XLSX) {
-        showFeedback("Excel export library could not be loaded. Check your internet connection.", "text-rose-600");
-        return;
-      }
-      if (!rows.length) {
-        showFeedback("There are no records to export.", "text-rose-600");
-        return;
-      }
-
-      const data = rows.map(record => ({
-        "Student Number": record.student_id ?? "",
-        Date: record.attendance_date ?? "",
-        "Student Name": record.student_name ?? "",
-        Course: record.course_name ?? "",
-        "Batch Time": record.batch_time ?? "",
-        Status: record.attendance_status ?? "",
-        Day: record.day_name ?? ""
-      }));
-      const worksheet = XLSX.utils.json_to_sheet(data);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Attendance");
-      XLSX.writeFile(workbook, fileName);
-    }
-
-    document.getElementById("exportExcelBtn").addEventListener("click", () => {
-      const info = getSelectedDateInfo();
-      exportRows(currentLogs, `Attendance_${info.ddmmyyyy.replace(/-/g, "")}.xlsx`);
-    });
-
-    document.getElementById("exportAllExcelBtn").addEventListener("click", async event => {
-      const button = event.currentTarget;
-      button.disabled = true;
-      try {
-        const { data, error } = await client
-          .from("daily_attendance")
-          .select("*");
-
-        if (error) throw error;
-        exportRows(sortRecords(data || []), "All_Attendance_Records.xlsx");
-      } catch (err) {
-        console.error("Export error:", err);
-        showFeedback("Could not export records: " + err.message, "text-rose-600");
-      } finally {
-        button.disabled = false;
-      }
-    });
-
-    fetchLogs();
-  </script>
-</body>
-</html>
+        return (Number(a.student_id) || 0) - (Number(b.
