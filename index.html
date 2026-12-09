@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     :root {
       color-scheme: light;
       --brand-blue: #1688c9;
@@ -60,21 +60,30 @@
     }
     .attendance-row { transition: background-color 150ms ease; }
     .attendance-row:hover { background-color: #f0f9ff; }
+
+    /* AI Assistant Chat Scrollbar */
+    #aiChatMessages::-webkit-scrollbar { width: 5px; }
+    #aiChatMessages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
   </style>
 </head>
-<body class="min-h-screen text-slate-800 p-3 sm:p-6 lg:p-8">
+<body class="min-h-screen text-slate-800 p-3 sm:p-6 lg:p-8 pb-24">
 
   <div class="page-shell max-w-4xl mx-auto space-y-6">
 
     <!-- Brand Banner -->
-    <div class="brand-banner bg-white px-5 py-4 rounded-2xl shadow-sm border border-slate-200" aria-label="Excel Computers">
-      <div class="text-2xl sm:text-3xl font-extrabold leading-none tracking-tight">
-        <span class="brand-excel">EXCEL</span>
-        <span class="brand-computers ml-2">COMPUTERS</span>
+    <div class="brand-banner bg-white px-5 py-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3" aria-label="Excel Computers">
+      <div>
+        <div class="text-2xl sm:text-3xl font-extrabold leading-none tracking-tight">
+          <span class="brand-excel">EXCEL</span>
+          <span class="brand-computers ml-2">COMPUTERS</span>
+        </div>
+        <p class="mt-1 text-[10px] sm:text-xs font-bold tracking-wide text-slate-800">
+          THE COMPLETE SOLUTION IN COMPUTER EDUCATION
+        </p>
       </div>
-      <p class="mt-1 text-[10px] sm:text-xs font-bold tracking-wide text-slate-800">
-        THE COMPLETE SOLUTION IN COMPUTER EDUCATION
-      </p>
+      <button type="button" onclick="toggleAiAssistant(true)" class="brand-primary-button text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-2">
+        <i class="fa-solid fa-robot"></i> Ask Attendance AI
+      </button>
     </div>
 
     <!-- Header Section with Date Picker -->
@@ -216,6 +225,85 @@
 
   </div>
 
+  <!-- ========================================================= -->
+  <!-- AI ATTENDANCE ASSISTANT FLOATING WIDGET                   -->
+  <!-- ========================================================= -->
+  <div class="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+    <!-- Chat Window -->
+    <div id="aiAssistantWindow" class="hidden w-[360px] sm:w-[410px] max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden mb-3 flex flex-col">
+      <!-- Chat Header -->
+      <div class="brand-icon px-4 py-3 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center text-sm">
+            <i class="fa-solid fa-robot"></i>
+          </div>
+          <div>
+            <h4 class="text-xs sm:text-sm font-bold leading-tight">Excel Computers AI Assistant</h4>
+            <p class="text-[10px] text-sky-100">Live Supabase Attendance Analytics</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleAiAssistant(false)" class="text-white/80 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+
+      <!-- Quick Prompt Chips -->
+      <div class="bg-sky-50/80 px-3 py-2 border-b border-slate-200 flex gap-1.5 overflow-x-auto text-[11px] font-semibold">
+        <button type="button" onclick="sendQuickPrompt('Daily attendance count')" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-white border border-sky-200 text-sky-700 hover:bg-sky-100 transition">
+          📊 Daily Count
+        </button>
+        <button type="button" onclick="sendQuickPrompt('Display names of absent & present students')" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 transition">
+          📋 Absent & Present Names
+        </button>
+        <button type="button" onclick="sendQuickPrompt('Weekly attendance count')" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 transition">
+          📅 Weekly Report
+        </button>
+        <button type="button" onclick="sendQuickPrompt('Monthly attendance count')" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 transition">
+          🗓️ Monthly Report
+        </button>
+      </div>
+
+      <!-- Messages Container -->
+      <div id="aiChatMessages" class="p-3.5 h-80 overflow-y-auto space-y-3 bg-slate-50 text-xs">
+        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3 shadow-sm text-slate-700 space-y-1.5">
+          <p class="font-bold text-sky-700">Hello! 👋 I am your Attendance AI Assistant.</p>
+          <p>Ask me anything about your student attendance:</p>
+          <ul class="list-disc pl-4 text-[11px] text-slate-600 space-y-0.5">
+            <li><em>"Daily attendance, absent, leave count"</em></li>
+            <li><em>"Display names of absent and present students"</em></li>
+            <li><em>"Weekly attendance report"</em> or <em>"Monthly report"</em></li>
+            <li><em>"Who is not marked today?"</em> or <em>"Gaurav Gardade attendance"</em></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Input Box -->
+      <form id="aiChatForm" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2">
+        <input
+          type="text"
+          id="aiChatInput"
+          placeholder="Ask daily, weekly, monthly or student names..."
+          autocomplete="off"
+          class="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-sky-500 focus:bg-white"
+        />
+        <button type="submit" class="brand-primary-button text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- Floating Toggle Button -->
+    <button
+      type="button"
+      onclick="toggleAiAssistant()"
+      class="brand-icon hover:opacity-95 text-white w-14 h-14 rounded-full shadow-xl flex items-center justify-center text-xl transition transform hover:scale-105 relative"
+      title="Open Attendance AI Assistant"
+    >
+      <i class="fa-solid fa-robot"></i>
+      <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white"></span>
+    </button>
+  </div>
+
   <script>
     const SUPABASE_URL = "https://rpmxhupvuldehfnoyxro.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJwbXhodXB2dWxkZWhmbm95eHJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDg3MzksImV4cCI6MjExMTY4NDczOX0.-w8qWVBxzek6d9VOnnr3QNszW0WveYgIRoZkCPtFm2c";
@@ -262,7 +350,7 @@
       const ddmmyyyy = `${dd}-${mm}-${yyyy}`;
       const dateObj = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
       const dayName = days[dateObj.getDay()] || "Wednesday";
-      return { pickerVal, dayName, ddmmyyyy };
+      return { pickerVal, dayName, ddmmyyyy, dateObj, dd, mm, yyyy };
     }
 
     function initStudentDropdown() {
@@ -480,6 +568,288 @@
       }, withUndo ? 8000 : 4000);
     }
 
+    // =========================================================
+    // AI ATTENDANCE ASSISTANT ENGINE
+    // =========================================================
+    function toggleAiAssistant(forceOpen) {
+      const win = document.getElementById("aiAssistantWindow");
+      if (!win) return;
+      if (typeof forceOpen === "boolean") {
+        win.classList.toggle("hidden", !forceOpen);
+      } else {
+        win.classList.toggle("hidden");
+      }
+      if (!win.classList.contains("hidden")) {
+        document.getElementById("aiChatInput")?.focus();
+      }
+    }
+
+    function sendQuickPrompt(text) {
+      toggleAiAssistant(true);
+      document.getElementById("aiChatInput").value = text;
+      handleAiQuery(text);
+    }
+
+    function appendChatMessage(htmlContent, isUser = false) {
+      const box = document.getElementById("aiChatMessages");
+      if (!box) return;
+      const wrapper = document.createElement("div");
+      wrapper.className = isUser ? "flex justify-end" : "flex justify-start";
+
+      const bubble = document.createElement("div");
+      bubble.className = isUser
+        ? "brand-icon text-white rounded-2xl rounded-tr-none px-3.5 py-2.5 max-w-[85%] shadow-sm"
+        : "bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none p-3 max-w-[92%] shadow-sm space-y-2";
+      bubble.innerHTML = htmlContent;
+
+      wrapper.appendChild(bubble);
+      box.appendChild(wrapper);
+      box.scrollTop = box.scrollHeight;
+      return bubble;
+    }
+
+    function parseDdMmYyyy(dateStr) {
+      const [dd, mm, yyyy] = (dateStr || "").split("-").map(Number);
+      if (!dd || !mm || !yyyy) return null;
+      return new Date(yyyy, mm - 1, dd);
+    }
+
+    function summarizeRecords(records) {
+      const present = records.filter(r => r.attendance_status === "P");
+      const absent = records.filter(r => r.attendance_status === "A");
+      const leave = records.filter(r => r.attendance_status === "L");
+      const total = records.length;
+      const rate = total > 0 ? Math.round((present.length / total) * 100) : 0;
+      return { present, absent, leave, total, rate };
+    }
+
+    function formatNameBadges(list, colorClass, emptyText) {
+      if (!list.length) return `<span class="text-slate-400 italic">${emptyText}</span>`;
+      return `<div class="flex flex-wrap gap-1 mt-1">
+        ${list.map(r => `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${colorClass}">${escapeHtml(r.student_id)} - ${escapeHtml(r.student_name)}</span>`).join("")}
+      </div>`;
+    }
+
+    async function handleAiQuery(rawQuery) {
+      const query = (rawQuery || "").trim();
+      if (!query) return;
+
+      appendChatMessage(escapeHtml(query), true);
+      document.getElementById("aiChatInput").value = "";
+
+      const loadingBubble = appendChatMessage(`<i class="fa-solid fa-spinner fa-spin text-sky-600 mr-1.5"></i> Analyzing live Supabase attendance logs...`, false);
+
+      try {
+        const { data: allRows, error } = await client.from("daily_attendance").select("*");
+        if (error) throw error;
+        const allRecords = sortRecords(allRows || []);
+
+        const q = query.toLowerCase();
+        const selectedInfo = getSelectedDateInfo();
+
+        // Check if user typed a specific DD-MM-YYYY date in their message
+        const customDateMatch = query.match(/\b(\d{2}-\d{2}-\d{4})\b/);
+        const targetDateStr = customDateMatch ? customDateMatch[1] : selectedInfo.ddmmyyyy;
+        const targetDateObj = parseDdMmYyyy(targetDateStr) || selectedInfo.dateObj;
+
+        // 1. Check if asking about a specific student by name or ID
+        const matchedStudent = studentList.find(s =>
+          q.includes(s.name.toLowerCase()) ||
+          q.includes(s.name.split(" ")[0].toLowerCase()) && s.name.split(" ")[0].length > 3 && q.includes("attendance") ||
+          new RegExp(`\\b${s.id}\\b`).test(q)
+        );
+
+        if (matchedStudent && !q.includes("all") && !q.includes("absent") && !q.includes("present")) {
+          const studentRows = allRecords.filter(r => Number(r.student_id) === matchedStudent.id);
+          const monthStr = `${String(targetDateObj.getMonth() + 1).padStart(2, "0")}-${targetDateObj.getFullYear()}`;
+          const monthRows = studentRows.filter(r => (r.attendance_date || "").endsWith(monthStr));
+          const stats = summarizeRecords(monthRows);
+
+          loadingBubble.innerHTML = `
+            <div class="font-bold text-sky-700 border-b border-slate-100 pb-1">
+              👤 ${escapeHtml(matchedStudent.id)} - ${escapeHtml(matchedStudent.name)} (${escapeHtml(matchedStudent.course)})
+            </div>
+            <p class="text-[11px] text-slate-500">Monthly Summary (${monthStr}):</p>
+            <div class="grid grid-cols-3 gap-1.5 text-center my-1">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-1.5">
+                <div class="text-sm font-extrabold text-emerald-700">${stats.present.length}</div>
+                <div class="text-[10px] font-semibold text-emerald-600">Present</div>
+              </div>
+              <div class="bg-rose-50 border border-rose-200 rounded-lg p-1.5">
+                <div class="text-sm font-extrabold text-rose-700">${stats.absent.length}</div>
+                <div class="text-[10px] font-semibold text-rose-600">Absent</div>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5">
+                <div class="text-sm font-extrabold text-amber-700">${stats.leave.length}</div>
+                <div class="text-[10px] font-semibold text-amber-600">Leave</div>
+              </div>
+            </div>
+            <p class="text-[11px] font-semibold text-slate-700">Attendance Rate: <span class="text-sky-700">${stats.rate}%</span> (${stats.total} classes logged)</p>
+          `;
+          return;
+        }
+
+        // 2. WEEKLY ATTENDANCE REPORT
+        if (q.includes("week")) {
+          const dayOfWeek = targetDateObj.getDay(); // 0 = Sun
+          const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+          const monday = new Date(targetDateObj);
+          monday.setDate(targetDateObj.getDate() + diffToMonday);
+          monday.setHours(0, 0, 0, 0);
+
+          const sunday = new Date(monday);
+          sunday.setDate(monday.getDate() + 6);
+          sunday.setHours(23, 59, 59, 999);
+
+          const weekRows = allRecords.filter(r => {
+            const d = parseDdMmYyyy(r.attendance_date);
+            return d && d >= monday && d <= sunday;
+          });
+          const stats = summarizeRecords(weekRows);
+
+          const fmt = d => `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          loadingBubble.innerHTML = `
+            <div class="font-bold text-sky-700 border-b border-slate-100 pb-1">
+              📅 Weekly Attendance Summary (${fmt(monday)} to ${fmt(sunday)})
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-center my-1.5">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+                <div class="text-base font-extrabold text-emerald-700">${stats.present.length}</div>
+                <div class="text-[10px] font-bold text-emerald-600">🟢 Present</div>
+              </div>
+              <div class="bg-rose-50 border border-rose-200 rounded-lg p-2">
+                <div class="text-base font-extrabold text-rose-700">${stats.absent.length}</div>
+                <div class="text-[10px] font-bold text-rose-600">🔴 Absent</div>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-lg p-2">
+                <div class="text-base font-extrabold text-amber-700">${stats.leave.length}</div>
+                <div class="text-[10px] font-bold text-amber-600">🟡 Leave</div>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-600">Total Weekly Entries: <strong>${stats.total}</strong> • Presence Rate: <strong class="text-sky-700">${stats.rate}%</strong></p>
+          `;
+          return;
+        }
+
+        // 3. MONTHLY ATTENDANCE REPORT
+        if (q.includes("month")) {
+          const mm = String(targetDateObj.getMonth() + 1).padStart(2, "0");
+          const yyyy = targetDateObj.getFullYear();
+          const monthName = targetDateObj.toLocaleString("en-US", { month: "long", year: "numeric" });
+
+          const monthRows = allRecords.filter(r => (r.attendance_date || "").endsWith(`-${mm}-${yyyy}`));
+          const stats = summarizeRecords(monthRows);
+
+          // Find students with highest absences this month
+          const absCountMap = {};
+          stats.absent.forEach(r => {
+            const key = `${r.student_id} - ${r.student_name}`;
+            absCountMap[key] = (absCountMap[key] || 0) + 1;
+          });
+          const topAbsentees = Object.entries(absCountMap)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5);
+
+          loadingBubble.innerHTML = `
+            <div class="font-bold text-indigo-700 border-b border-slate-100 pb-1">
+              🗓️ Monthly Attendance Report (${monthName})
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-center my-1.5">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+                <div class="text-base font-extrabold text-emerald-700">${stats.present.length}</div>
+                <div class="text-[10px] font-bold text-emerald-600">🟢 Present</div>
+              </div>
+              <div class="bg-rose-50 border border-rose-200 rounded-lg p-2">
+                <div class="text-base font-extrabold text-rose-700">${stats.absent.length}</div>
+                <div class="text-[10px] font-bold text-rose-600">🔴 Absent</div>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-lg p-2">
+                <div class="text-base font-extrabold text-amber-700">${stats.leave.length}</div>
+                <div class="text-[10px] font-bold text-amber-600">🟡 Leave</div>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-600">Total Monthly Logs: <strong>${stats.total}</strong> • Overall Attendance: <strong class="text-indigo-700">${stats.rate}%</strong></p>
+            ${topAbsentees.length ? `
+              <div class="pt-1 border-t border-slate-100">
+                <p class="text-[11px] font-bold text-rose-700">Most Absences This Month:</p>
+                <ul class="text-[11px] text-slate-600 mt-0.5 space-y-0.5">
+                  ${topAbsentees.map(([name, cnt]) => `<li>• ${escapeHtml(name)}: <strong>${cnt} day(s)</strong></li>`).join("")}
+                </ul>
+              </div>
+            ` : ""}
+          `;
+          return;
+        }
+
+        // 4. DAILY COUNTS + NAMES OF PRESENT / ABSENT / LEAVE / UNMARKED STUDENTS
+        const dayRows = allRecords.filter(r => r.attendance_date === targetDateStr);
+        const stats = summarizeRecords(dayRows);
+        const markedIds = new Set(dayRows.map(r => Number(r.student_id)));
+        const unmarkedStudents = studentList.filter(s => !markedIds.has(s.id));
+
+        const showPresent = q.includes("present") || (!q.includes("absent") && !q.includes("leave") && !q.includes("unmarked"));
+        const showAbsent = q.includes("absent") || (!q.includes("present") && !q.includes("leave") && !q.includes("unmarked"));
+        const showLeave = q.includes("leave") || (!q.includes("present") && !q.includes("absent") && !q.includes("unmarked"));
+        const showUnmarked = q.includes("unmarked") || q.includes("not marked") || q.includes("pending");
+
+        let detailsHtml = "";
+        if (showPresent) {
+          detailsHtml += `
+            <div>
+              <p class="text-[11px] font-bold text-emerald-700">🟢 Present Students (${stats.present.length}):</p>
+              ${formatNameBadges(stats.present, "bg-emerald-50 text-emerald-800 border border-emerald-200", "None marked present")}
+            </div>`;
+        }
+        if (showAbsent) {
+          detailsHtml += `
+            <div>
+              <p class="text-[11px] font-bold text-rose-700">🔴 Absent Students (${stats.absent.length}):</p>
+              ${formatNameBadges(stats.absent, "bg-rose-50 text-rose-800 border border-rose-200", "No absent students")}
+            </div>`;
+        }
+        if (showLeave) {
+          detailsHtml += `
+            <div>
+              <p class="text-[11px] font-bold text-amber-700">🟡 On Leave (${stats.leave.length}):</p>
+              ${formatNameBadges(stats.leave, "bg-amber-50 text-amber-800 border border-amber-200", "No students on leave")}
+            </div>`;
+        }
+        if (showUnmarked) {
+          detailsHtml += `
+            <div>
+              <p class="text-[11px] font-bold text-slate-600">⏳ Not Marked Yet (${unmarkedStudents.length}):</p>
+              <div class="flex flex-wrap gap-1 mt-1">
+                ${unmarkedStudents.map(s => `<span class="px-2 py-0.5 rounded-md text-[11px] bg-slate-100 text-slate-600 border border-slate-200">${s.id} - ${escapeHtml(s.name)}</span>`).join("") || '<span class="text-emerald-600 font-semibold">All 17 students marked!</span>'}
+              </div>
+            </div>`;
+        }
+
+        loadingBubble.innerHTML = `
+          <div class="font-bold text-sky-700 border-b border-slate-100 pb-1 flex justify-between items-center">
+            <span>📊 Daily Attendance (${escapeHtml(targetDateStr)})</span>
+            <span class="text-[10px] bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">${stats.total}/17 Marked</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-center my-1.5">
+            <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-1.5">
+              <div class="text-sm font-extrabold text-emerald-700">${stats.present.length}</div>
+              <div class="text-[10px] font-bold text-emerald-600">Present</div>
+            </div>
+            <div class="bg-rose-50 border border-rose-200 rounded-lg p-1.5">
+              <div class="text-sm font-extrabold text-rose-700">${stats.absent.length}</div>
+              <div class="text-[10px] font-bold text-rose-600">Absent</div>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5">
+              <div class="text-sm font-extrabold text-amber-700">${stats.leave.length}</div>
+              <div class="text-[10px] font-bold text-amber-600">Leave</div>
+            </div>
+          </div>
+          <div class="space-y-2 pt-1">${detailsHtml}</div>
+        `;
+      } catch (err) {
+        loadingBubble.innerHTML = `<span class="text-rose-600 font-semibold">Error fetching attendance data: ${escapeHtml(err.message)}</span>`;
+      }
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
       // 1. Initialize Calendar
       const today = new Date();
@@ -605,7 +975,19 @@
         XLSX.writeFile(wb, fileName);
       }
 
-      // 6. Run initial fetch
+      // 6. AI Chat Form Listener
+      const aiForm = document.getElementById("aiChatForm");
+      if (aiForm) {
+        aiForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const input = document.getElementById("aiChatInput");
+          if (input && input.value.trim()) {
+            handleAiQuery(input.value);
+          }
+        });
+      }
+
+      // 7. Run initial fetch
       fetchLogs();
     });
   </script>
