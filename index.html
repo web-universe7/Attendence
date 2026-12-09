@@ -239,7 +239,7 @@
           </div>
           <div>
             <h4 class="text-xs sm:text-sm font-bold leading-tight">Excel Computers AI Assistant</h4>
-            <p class="text-[10px] text-sky-100">Live Supabase Attendance Analytics</p>
+            <p class="text-[10px] text-sky-100">Attendance questions · Live records</p>
           </div>
         </div>
         <button type="button" onclick="toggleAiAssistant(false)" class="text-white/80 hover:text-white p-1">
@@ -270,8 +270,8 @@
           <p>Ask me anything about your student attendance:</p>
           <ul class="list-disc pl-4 text-[11px] text-slate-600 space-y-0.5">
             <li><em>"Daily attendance, absent, leave count"</em></li>
-            <li><em>"Display names of absent and present students"</em></li>
-            <li><em>"Weekly attendance report"</em> or <em>"Monthly report"</em></li>
+            <li><em>"Monthly absent students and days"</em> or <em>"Weekly present names"</em></li>
+            <li><em>"Last month attendance"</em> or <em>"Attendance in October 2026"</em></li>
             <li><em>"Who is not marked today?"</em> or <em>"Gaurav Gardade attendance"</em></li>
           </ul>
         </div>
@@ -282,7 +282,7 @@
         <input
           type="text"
           id="aiChatInput"
-          placeholder="Ask daily, weekly, monthly or student names..."
+          placeholder="Ask about attendance, students, dates or status..."
           autocomplete="off"
           class="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-sky-500 focus:bg-white"
         />
@@ -623,11 +623,118 @@
       return { present, absent, leave, total, rate };
     }
 
-    function formatNameBadges(list, colorClass, emptyText) {
-      if (!list.length) return `<span class="text-slate-400 italic">${emptyText}</span>`;
-      return `<div class="flex flex-wrap gap-1 mt-1">
-        ${list.map(r => `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${colorClass}">${escapeHtml(r.student_id)} - ${escapeHtml(r.student_name)}</span>`).join("")}
-      </div>`;
+    function buildStudentBreakdownHtml(records, statusCode, label, labelClass) {
+      const studentsById = new Map();
+      records
+        .filter(record => !statusCode || record.attendance_status === statusCode)
+        .forEach(record => {
+          const key = String(record.student_id);
+          if (!studentsById.has(key)) {
+            studentsById.set(key, {
+              id: record.student_id,
+              name: record.student_name,
+              count: 0,
+              dates: []
+            });
+          }
+          const student = studentsById.get(key);
+          student.count += 1;
+          student.dates.push(record.attendance_date);
+        });
+
+      const students = [...studentsById.values()].sort((a, b) =>
+        b.count - a.count || Number(a.id) - Number(b.id)
+      );
+      if (!students.length) {
+        return `<p class="text-[11px] text-slate-400 italic">No ${escapeHtml(label.toLowerCase())} records in this period.</p>`;
+      }
+
+      return `
+        <div>
+          <p class="text-[11px] font-bold ${labelClass}">${escapeHtml(label)} (${students.length} students):</p>
+          <ul class="mt-1 space-y-1 text-[11px] text-slate-700">
+            ${students.map(student => `
+              <li class="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1">
+                <strong>${escapeHtml(student.id)} - ${escapeHtml(student.name)}</strong>:
+                ${student.count} day(s)
+                <span class="text-slate-500">(${student.dates.map(escapeHtml).join(", ")})</span>
+              </li>
+            `).join("")}
+          </ul>
+        </div>`;
+    }
+
+    function getAttendancePeriod(query, targetDate) {
+      const isWeek = query.includes("week");
+      const isMonth = query.includes("month");
+      const isYear = query.includes("year");
+      const start = new Date(targetDate);
+      const end = new Date(targetDate);
+      let type = "day";
+
+      if (isWeek) {
+        const offset = start.getDay() === 0 ? -6 : 1 - start.getDay();
+        start.setDate(start.getDate() + offset);
+        start.setHours(0, 0, 0, 0);
+        end.setTime(start.getTime());
+        end.setDate(start.getDate() + 6);
+        end.setHours(23, 59, 59, 999);
+        type = "week";
+      } else if (isMonth) {
+        start.setDate(1);
+        start.setHours(0, 0, 0, 0);
+        end.setMonth(end.getMonth() + 1, 0);
+        end.setHours(23, 59, 59, 999);
+        type = "month";
+      } else if (isYear) {
+        start.setMonth(0, 1);
+        start.setHours(0, 0, 0, 0);
+        end.setMonth(11, 31);
+        end.setHours(23, 59, 59, 999);
+        type = "year";
+      } else {
+        start.setHours(0, 0, 0, 0);
+        end.setHours(23, 59, 59, 999);
+      }
+
+      if (query.includes("last ") || query.includes("previous ")) {
+        if (type === "week") {
+          start.setDate(start.getDate() - 7);
+          end.setDate(end.getDate() - 7);
+        } else if (type === "month") {
+          start.setDate(1);
+          start.setMonth(start.getMonth() - 1);
+          end.setFullYear(start.getFullYear(), start.getMonth() + 1, 0);
+          end.setHours(23, 59, 59, 999);
+        } else if (type === "year") {
+          start.setFullYear(start.getFullYear() - 1);
+          end.setFullYear(end.getFullYear() - 1);
+        }
+      }
+
+      const dateLabel = date => `${String(date.getDate()).padStart(2, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${date.getFullYear()}`;
+      const label = type === "month"
+        ? start.toLocaleString("en-US", { month: "long", year: "numeric" })
+        : `${dateLabel(start)} to ${dateLabel(end)}`;
+      return { start, end, type, label };
+    }
+
+    async function fetchAllAttendanceRecords() {
+      const pageSize = 1000;
+      const records = [];
+
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await client
+          .from("daily_attendance")
+          .select("*")
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+
+        const page = data || [];
+        records.push(...page);
+        if (page.length < pageSize) return records;
+      }
     }
 
     async function handleAiQuery(rawQuery) {
@@ -636,198 +743,132 @@
 
       appendChatMessage(escapeHtml(query), true);
       document.getElementById("aiChatInput").value = "";
-
-      const loadingBubble = appendChatMessage(`<i class="fa-solid fa-spinner fa-spin text-sky-600 mr-1.5"></i> Analyzing live Supabase attendance logs...`, false);
+      const loadingBubble = appendChatMessage(`<i class="fa-solid fa-spinner fa-spin text-sky-600 mr-1.5"></i> Checking attendance...`, false);
 
       try {
-        const { data: allRows, error } = await client.from("daily_attendance").select("*");
-        if (error) throw error;
-        const allRecords = sortRecords(allRows || []);
+        const q = query.toLowerCase().replace(/[’']/g, "");
+        if (/\b(what can you|help|how do i use|what does [pal])\b/.test(q)) {
+          loadingBubble.innerHTML = `
+            <p class="font-bold text-sky-700">I can answer questions using the attendance records.</p>
+            <ul class="list-disc pl-4 text-[11px] text-slate-600 space-y-0.5">
+              <li>Ask for daily, weekly, monthly, or yearly counts and attendance rates.</li>
+              <li>Ask for present, absent, or leave student names and the number of days.</li>
+              <li>Ask about one student by name or ID, or ask who has not been marked.</li>
+              <li>Include a date as DD-MM-YYYY; “last week” and “last month” are supported.</li>
+              <li>Status codes: P = Present, A = Absent, L = Leave.</li>
+            </ul>`;
+          return;
+        }
 
-        const q = query.toLowerCase();
+        const allRecords = sortRecords(await fetchAllAttendanceRecords());
         const selectedInfo = getSelectedDateInfo();
-
-        // Check if user typed a specific DD-MM-YYYY date in their message
         const customDateMatch = query.match(/\b(\d{2}-\d{2}-\d{4})\b/);
-        const targetDateStr = customDateMatch ? customDateMatch[1] : selectedInfo.ddmmyyyy;
-        const targetDateObj = parseDdMmYyyy(targetDateStr) || selectedInfo.dateObj;
+        const monthNames = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+        const namedMonthIndex = monthNames.findIndex(month => new RegExp(`\\b${month}\\b`).test(q));
+        const namedYearMatch = q.match(/\b(20\d{2})\b/);
+        const targetDate = customDateMatch
+          ? parseDdMmYyyy(customDateMatch[1]) || selectedInfo.dateObj
+          : namedMonthIndex >= 0
+            ? new Date(Number(namedYearMatch ? namedYearMatch[1] : selectedInfo.dateObj.getFullYear()), namedMonthIndex, 1)
+            : selectedInfo.dateObj;
+        const periodQuery = namedMonthIndex >= 0 ? `${q} month` : q;
+        const period = getAttendancePeriod(periodQuery, targetDate);
+        if (/\b(all time|all records|all attendance|ever|overall|history)\b/.test(q)) {
+          const recordDates = allRecords
+            .map(record => parseDdMmYyyy(record.attendance_date))
+            .filter(Boolean)
+            .sort((a, b) => a - b);
+          period.start = recordDates[0] || new Date(targetDate);
+          period.end = recordDates[recordDates.length - 1] || new Date(targetDate);
+          period.start.setHours(0, 0, 0, 0);
+          period.end.setHours(23, 59, 59, 999);
+          period.type = "all-time";
+          period.label = "All recorded dates";
+        }
+        const periodRows = allRecords.filter(record => {
+          const date = parseDdMmYyyy(record.attendance_date);
+          return date && date >= period.start && date <= period.end;
+        });
 
-        // 1. Check if asking about a specific student by name or ID
-        const matchedStudent = studentList.find(s =>
-          q.includes(s.name.toLowerCase()) ||
-          q.includes(s.name.split(" ")[0].toLowerCase()) && s.name.split(" ")[0].length > 3 && q.includes("attendance") ||
-          new RegExp(`\\b${s.id}\\b`).test(q)
+        const isUnmarkedQuery = q.includes("unmarked") || q.includes("not marked") || q.includes("pending");
+        const asksForAll = /\b(all|everyone|every student|students|names|who|list)\b/.test(q) &&
+          !/\b(how many|count|number|total)\b/.test(q);
+        const hasPresentIntent = q.includes("present");
+        const hasAbsentIntent = q.includes("absent");
+        const hasLeaveIntent = q.includes("leave");
+        const statusFilters = [];
+        if (hasPresentIntent) statusFilters.push({ code: "P", label: "Present", color: "text-emerald-700" });
+        if (hasAbsentIntent) statusFilters.push({ code: "A", label: "Absent", color: "text-rose-700" });
+        if (hasLeaveIntent) statusFilters.push({ code: "L", label: "On Leave", color: "text-amber-700" });
+        if (!statusFilters.length) {
+          statusFilters.push(
+            { code: "P", label: "Present", color: "text-emerald-700" },
+            { code: "A", label: "Absent", color: "text-rose-700" },
+            { code: "L", label: "On Leave", color: "text-amber-700" }
+          );
+        }
+
+        const numericIdMatch = q.match(/\b(10[1-9]|11[0-7])\b/);
+        const fullNameMatches = studentList.filter(student => q.includes(student.name.toLowerCase()));
+        const longestFullNameLength = Math.max(0, ...fullNameMatches.map(student => student.name.length));
+        const mostSpecificFullNameMatches = fullNameMatches.filter(student => student.name.length === longestFullNameLength);
+        const firstNameMatches = studentList.filter(student => {
+          const firstName = student.name.split(/\s+/)[0];
+          return firstName.length > 3 && new RegExp(`\\b${firstName.toLowerCase()}\\b`).test(q);
+        });
+        const matchedStudents = numericIdMatch
+          ? studentList.filter(student => student.id === Number(numericIdMatch[1]))
+          : mostSpecificFullNameMatches.length ? mostSpecificFullNameMatches : firstNameMatches;
+
+        const hasSpecificStudentName = mostSpecificFullNameMatches.length > 0 || Boolean(numericIdMatch);
+        if (matchedStudents.length > 1 && (!asksForAll || (!hasSpecificStudentName && firstNameMatches.length > 1))) {
+          loadingBubble.innerHTML = `
+            <p class="font-bold text-sky-700">I found more than one matching student. Which one do you mean?</p>
+            <div class="flex flex-wrap gap-1 mt-1">
+              ${matchedStudents.map(student => `<span class="px-2 py-1 rounded-md bg-sky-50 border border-sky-200">${escapeHtml(student.id)} - ${escapeHtml(student.name)}</span>`).join("")}
+            </div>`;
+          return;
+        }
+
+        const matchedStudent = matchedStudents.length === 1 && !asksForAll ? matchedStudents[0] : null;
+        const queryRows = matchedStudent
+          ? periodRows.filter(record => Number(record.student_id) === matchedStudent.id)
+          : periodRows;
+        const stats = summarizeRecords(queryRows);
+        const asksForNames = !isUnmarkedQuery && (
+          asksForAll ||
+          /\b(by student|each student|student-wise)\b/.test(q) ||
+          ((hasPresentIntent || hasAbsentIntent || hasLeaveIntent) && /\b(name|names|who|list|student|students)\b/.test(q))
         );
+        const detailsHtml = [];
 
-        if (matchedStudent && !q.includes("all") && !q.includes("absent") && !q.includes("present")) {
-          const studentRows = allRecords.filter(r => Number(r.student_id) === matchedStudent.id);
-          const monthStr = `${String(targetDateObj.getMonth() + 1).padStart(2, "0")}-${targetDateObj.getFullYear()}`;
-          const monthRows = studentRows.filter(r => (r.attendance_date || "").endsWith(monthStr));
-          const stats = summarizeRecords(monthRows);
-
-          loadingBubble.innerHTML = `
-            <div class="font-bold text-sky-700 border-b border-slate-100 pb-1">
-              👤 ${escapeHtml(matchedStudent.id)} - ${escapeHtml(matchedStudent.name)} (${escapeHtml(matchedStudent.course)})
-            </div>
-            <p class="text-[11px] text-slate-500">Monthly Summary (${monthStr}):</p>
-            <div class="grid grid-cols-3 gap-1.5 text-center my-1">
-              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-1.5">
-                <div class="text-sm font-extrabold text-emerald-700">${stats.present.length}</div>
-                <div class="text-[10px] font-semibold text-emerald-600">Present</div>
-              </div>
-              <div class="bg-rose-50 border border-rose-200 rounded-lg p-1.5">
-                <div class="text-sm font-extrabold text-rose-700">${stats.absent.length}</div>
-                <div class="text-[10px] font-semibold text-rose-600">Absent</div>
-              </div>
-              <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5">
-                <div class="text-sm font-extrabold text-amber-700">${stats.leave.length}</div>
-                <div class="text-[10px] font-semibold text-amber-600">Leave</div>
-              </div>
-            </div>
-            <p class="text-[11px] font-semibold text-slate-700">Attendance Rate: <span class="text-sky-700">${stats.rate}%</span> (${stats.total} classes logged)</p>
-          `;
-          return;
-        }
-
-        // 2. WEEKLY ATTENDANCE REPORT
-        if (q.includes("week")) {
-          const dayOfWeek = targetDateObj.getDay(); // 0 = Sun
-          const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-          const monday = new Date(targetDateObj);
-          monday.setDate(targetDateObj.getDate() + diffToMonday);
-          monday.setHours(0, 0, 0, 0);
-
-          const sunday = new Date(monday);
-          sunday.setDate(monday.getDate() + 6);
-          sunday.setHours(23, 59, 59, 999);
-
-          const weekRows = allRecords.filter(r => {
-            const d = parseDdMmYyyy(r.attendance_date);
-            return d && d >= monday && d <= sunday;
+        if (asksForNames) {
+          statusFilters.forEach(status => {
+            detailsHtml.push(buildStudentBreakdownHtml(queryRows, status.code, status.label, status.color));
           });
-          const stats = summarizeRecords(weekRows);
-
-          const fmt = d => `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-          loadingBubble.innerHTML = `
-            <div class="font-bold text-sky-700 border-b border-slate-100 pb-1">
-              📅 Weekly Attendance Summary (${fmt(monday)} to ${fmt(sunday)})
-            </div>
-            <div class="grid grid-cols-3 gap-1.5 text-center my-1.5">
-              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-2">
-                <div class="text-base font-extrabold text-emerald-700">${stats.present.length}</div>
-                <div class="text-[10px] font-bold text-emerald-600">🟢 Present</div>
-              </div>
-              <div class="bg-rose-50 border border-rose-200 rounded-lg p-2">
-                <div class="text-base font-extrabold text-rose-700">${stats.absent.length}</div>
-                <div class="text-[10px] font-bold text-rose-600">🔴 Absent</div>
-              </div>
-              <div class="bg-amber-50 border border-amber-200 rounded-lg p-2">
-                <div class="text-base font-extrabold text-amber-700">${stats.leave.length}</div>
-                <div class="text-[10px] font-bold text-amber-600">🟡 Leave</div>
-              </div>
-            </div>
-            <p class="text-[11px] text-slate-600">Total Weekly Entries: <strong>${stats.total}</strong> • Presence Rate: <strong class="text-sky-700">${stats.rate}%</strong></p>
-          `;
-          return;
         }
 
-        // 3. MONTHLY ATTENDANCE REPORT
-        if (q.includes("month")) {
-          const mm = String(targetDateObj.getMonth() + 1).padStart(2, "0");
-          const yyyy = targetDateObj.getFullYear();
-          const monthName = targetDateObj.toLocaleString("en-US", { month: "long", year: "numeric" });
-
-          const monthRows = allRecords.filter(r => (r.attendance_date || "").endsWith(`-${mm}-${yyyy}`));
-          const stats = summarizeRecords(monthRows);
-
-          // Find students with highest absences this month
-          const absCountMap = {};
-          stats.absent.forEach(r => {
-            const key = `${r.student_id} - ${r.student_name}`;
-            absCountMap[key] = (absCountMap[key] || 0) + 1;
-          });
-          const topAbsentees = Object.entries(absCountMap)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 5);
-
-          loadingBubble.innerHTML = `
-            <div class="font-bold text-indigo-700 border-b border-slate-100 pb-1">
-              🗓️ Monthly Attendance Report (${monthName})
-            </div>
-            <div class="grid grid-cols-3 gap-1.5 text-center my-1.5">
-              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-2">
-                <div class="text-base font-extrabold text-emerald-700">${stats.present.length}</div>
-                <div class="text-[10px] font-bold text-emerald-600">🟢 Present</div>
-              </div>
-              <div class="bg-rose-50 border border-rose-200 rounded-lg p-2">
-                <div class="text-base font-extrabold text-rose-700">${stats.absent.length}</div>
-                <div class="text-[10px] font-bold text-rose-600">🔴 Absent</div>
-              </div>
-              <div class="bg-amber-50 border border-amber-200 rounded-lg p-2">
-                <div class="text-base font-extrabold text-amber-700">${stats.leave.length}</div>
-                <div class="text-[10px] font-bold text-amber-600">🟡 Leave</div>
-              </div>
-            </div>
-            <p class="text-[11px] text-slate-600">Total Monthly Logs: <strong>${stats.total}</strong> • Overall Attendance: <strong class="text-indigo-700">${stats.rate}%</strong></p>
-            ${topAbsentees.length ? `
-              <div class="pt-1 border-t border-slate-100">
-                <p class="text-[11px] font-bold text-rose-700">Most Absences This Month:</p>
-                <ul class="text-[11px] text-slate-600 mt-0.5 space-y-0.5">
-                  ${topAbsentees.map(([name, cnt]) => `<li>• ${escapeHtml(name)}: <strong>${cnt} day(s)</strong></li>`).join("")}
-                </ul>
-              </div>
-            ` : ""}
-          `;
-          return;
-        }
-
-        // 4. DAILY COUNTS + NAMES OF PRESENT / ABSENT / LEAVE / UNMARKED STUDENTS
-        const dayRows = allRecords.filter(r => r.attendance_date === targetDateStr);
-        const stats = summarizeRecords(dayRows);
-        const markedIds = new Set(dayRows.map(r => Number(r.student_id)));
-        const unmarkedStudents = studentList.filter(s => !markedIds.has(s.id));
-
-        const showPresent = q.includes("present") || (!q.includes("absent") && !q.includes("leave") && !q.includes("unmarked"));
-        const showAbsent = q.includes("absent") || (!q.includes("present") && !q.includes("leave") && !q.includes("unmarked"));
-        const showLeave = q.includes("leave") || (!q.includes("present") && !q.includes("absent") && !q.includes("unmarked"));
-        const showUnmarked = q.includes("unmarked") || q.includes("not marked") || q.includes("pending");
-
-        let detailsHtml = "";
-        if (showPresent) {
-          detailsHtml += `
+        if (isUnmarkedQuery) {
+          const markedIds = new Set(queryRows.map(record => Number(record.student_id)));
+          const unmarked = matchedStudent
+            ? markedIds.has(matchedStudent.id) ? [] : [matchedStudent]
+            : studentList.filter(student => !markedIds.has(student.id));
+          detailsHtml.push(`
             <div>
-              <p class="text-[11px] font-bold text-emerald-700">🟢 Present Students (${stats.present.length}):</p>
-              ${formatNameBadges(stats.present, "bg-emerald-50 text-emerald-800 border border-emerald-200", "None marked present")}
-            </div>`;
-        }
-        if (showAbsent) {
-          detailsHtml += `
-            <div>
-              <p class="text-[11px] font-bold text-rose-700">🔴 Absent Students (${stats.absent.length}):</p>
-              ${formatNameBadges(stats.absent, "bg-rose-50 text-rose-800 border border-rose-200", "No absent students")}
-            </div>`;
-        }
-        if (showLeave) {
-          detailsHtml += `
-            <div>
-              <p class="text-[11px] font-bold text-amber-700">🟡 On Leave (${stats.leave.length}):</p>
-              ${formatNameBadges(stats.leave, "bg-amber-50 text-amber-800 border border-amber-200", "No students on leave")}
-            </div>`;
-        }
-        if (showUnmarked) {
-          detailsHtml += `
-            <div>
-              <p class="text-[11px] font-bold text-slate-600">⏳ Not Marked Yet (${unmarkedStudents.length}):</p>
+              <p class="text-[11px] font-bold text-slate-600">⏳ ${period.type === "day" ? "Not Marked Yet" : "No attendance record in this period"} (${unmarked.length}):</p>
               <div class="flex flex-wrap gap-1 mt-1">
-                ${unmarkedStudents.map(s => `<span class="px-2 py-0.5 rounded-md text-[11px] bg-slate-100 text-slate-600 border border-slate-200">${s.id} - ${escapeHtml(s.name)}</span>`).join("") || '<span class="text-emerald-600 font-semibold">All 17 students marked!</span>'}
+                ${unmarked.map(student => `<span class="px-2 py-0.5 rounded-md text-[11px] bg-slate-100 text-slate-600 border border-slate-200">${escapeHtml(student.id)} - ${escapeHtml(student.name)}</span>`).join("") || '<span class="text-emerald-600 font-semibold">No students are unmarked.</span>'}
               </div>
-            </div>`;
+            </div>`);
         }
 
+        const reportTitle = matchedStudent
+          ? `👤 ${matchedStudent.id} - ${matchedStudent.name} (${matchedStudent.course})`
+          : period.type === "day" ? "📊 Daily Attendance" : `${period.type[0].toUpperCase()}${period.type.slice(1)} Attendance Report`;
         loadingBubble.innerHTML = `
-          <div class="font-bold text-sky-700 border-b border-slate-100 pb-1 flex justify-between items-center">
-            <span>📊 Daily Attendance (${escapeHtml(targetDateStr)})</span>
-            <span class="text-[10px] bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">${stats.total}/17 Marked</span>
+          <div class="font-bold text-sky-700 border-b border-slate-100 pb-1">
+            ${escapeHtml(reportTitle)}
+            <p class="text-[10px] font-medium text-slate-500">${escapeHtml(period.label)}</p>
           </div>
           <div class="grid grid-cols-3 gap-1.5 text-center my-1.5">
             <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-1.5">
@@ -843,8 +884,14 @@
               <div class="text-[10px] font-bold text-amber-600">Leave</div>
             </div>
           </div>
-          <div class="space-y-2 pt-1">${detailsHtml}</div>
-        `;
+          <p class="text-[11px] text-slate-600">Total entries: <strong>${stats.total}</strong> • Attendance rate: <strong class="text-sky-700">${stats.rate}%</strong></p>
+          ${matchedStudent && !asksForNames ? `
+            <div class="pt-1 text-[11px]">
+              ${statusFilters.map(status => `
+                <p class="${status.color}"><strong>${status.label}:</strong> ${queryRows.filter(record => record.attendance_status === status.code).length} day(s)</p>
+              `).join("")}
+            </div>` : ""}
+          <div class="space-y-2 pt-1">${detailsHtml.join("")}</div>`;
       } catch (err) {
         loadingBubble.innerHTML = `<span class="text-rose-600 font-semibold">Error fetching attendance data: ${escapeHtml(err.message)}</span>`;
       }
